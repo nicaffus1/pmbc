@@ -1,4 +1,5 @@
 import { db } from "./firebase.js";
+import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { collection, doc, getDocs, onSnapshot, setDoc, runTransaction, query, where, deleteDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const roles=[["adult","Adult"],["young-adult","Young Adult"],["teen","Teen"],["primary","Primary"],["tiny-tots","Tiny Tots"],["superintendent","Devotion / Superintendent"],["piano","Piano Player"],["song","Song Leader"],["sound","Sound Tech"],["special","Special Music"],["scripture","Closing Scripture"]];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -6,12 +7,34 @@ const dateKey=d=>d.toISOString().slice(0,10);
 function sunday(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const get=t=>p.find(x=>x.type===t).value;const d=new Date(get("year")+"-"+get("month")+"-"+get("day")+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return dateKey(d);}
 export function mountSundayRoster(root,user,profile){
  if(!root)return ()=>{};
- const admin=profile.role==="admin";let day=sunday(), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false;
+ const admin=profile.role==="admin";let day=sunday(), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, feedback="";
  const ref=(id)=>doc(db,"sundayRoles",id);
  const weekRef=(id,date=day)=>doc(db,"sundayWeeks",date,"roles",id);
  const opts=(selected)=>'<option value="">Unassigned</option>'+members.map(m=>'<option value="'+esc(m.id)+'" '+(selected===m.id?"selected":"")+'>'+esc(m.name)+'</option>').join("");
  const name=(uid,fallback)=>members.find(m=>m.id===uid)?.name||fallback||"Assigned member";
  const actual=(id)=>{const r=regular.get(id)||{},w=overrides.get(id)||{};return {r,w,uid:w.substituteUid||(!w.unavailable?r.uid:"")||"",label:w.substituteUid?name(w.substituteUid,w.substituteName):!w.unavailable&&r.uid?name(r.uid,r.name):"Substitute needed"};};
+ async function alertRoster(event,date,role,requester){
+  try{
+   const token=await user.getIdToken();
+   const broadcastId=event==="broadcast"?crypto.randomUUID():undefined;
+   let offset=0, sent=0, failed=0;
+   for(let i=0;i<20;i++){
+    const response=await fetch(PUSH_SENDER_URL.replace(/\/$/,"")+"/roster-alert",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({event,date,role,requester,broadcastId,offset})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(data.error||"Phone sender unavailable");
+    sent+=Number(data.sent||0);failed+=Number(data.failed||0);
+    if(data.done||data.nextOffset==null)break;
+    offset=data.nextOffset;
+   }
+   feedback=event==="vacancy"&&!sent&&!failed?"Roster saved. No backup phones received an alert.":"Alert processed: "+sent+" accepted, "+failed+" failed.";
+  }catch(e){feedback=(event==="broadcast"?"Alert could not be sent. ":"Roster saved, but phone alert failed. ")+(e.message||"Please try again.");}
+ }
+ function backupUI(id,uid){
+  if(!admin)return "";
+  const selected=new Set(backups.get(id)||[]);
+  const registered=members.filter(m=>!m.id.startsWith("roster:"));
+  return '<details data-backup-panel="'+id+'" style="margin-top:8px"><summary>Manage backups ('+selected.size+')</summary><p class="muted">Selected backups receive an alert when this role opens. Phone alerts require an app account.</p>'+registered.map(m=>'<label style="display:block"><input type="checkbox" data-backup-role="'+id+'" value="'+esc(m.id)+'" '+(selected.has(m.id)?"checked":"")+' '+(busy?"disabled":"")+'>'+esc(m.name)+'</label>').join("")+'<button type="button" data-save-backups="'+id+'" '+(busy?"disabled":"")+'>Save backups</button></details>'+(!uid&&day>=sunday()?'<button type="button" data-broadcast="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">Notify all members of opening</button>':"");
+ }
  const requestRef=(date,id,uid)=>doc(db,"sundayRequests",date+"_"+id+"_"+uid);
  function requestUI(id,uid){
   if(!requestReady)return "";
@@ -28,23 +51,33 @@ export function mountSundayRoster(root,user,profile){
  }
  function render(){
  if(disposed)return;
+ const expanded=[...root.querySelectorAll("details[data-backup-panel][open]")].map(el=>el.dataset.backupPanel);
  const count=roles.filter(([id])=>actual(id).uid).length;
- root.innerHTML='<section class="card" style="margin:0 0 20px;padding:16px;border:1px solid currentColor;border-radius:16px"><h2 style="margin:0">Sunday Service Roster</h2><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0"><button type="button" data-week="-7" aria-label="Previous Sunday">‹</button><strong>'+esc(new Date(day+"T12:00:00Z").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}))+'</strong><button type="button" data-week="7" aria-label="Next Sunday">›</button></div>'+ (error?'<p class="error" role="alert">'+esc(error)+'</p>':"")+(!ready||!weekReady?'<p class="muted">Loading roster…</p>':'<p><strong>'+count+' of '+roles.length+' filled</strong> · '+(roles.length-count)+' open</p><progress style="width:100%" value="'+count+'" max="'+roles.length+'"></progress>'+roles.map(([id,label],i)=>{const {r,w,uid,label:person}=actual(id);return (i===0?'<h3>Sunday School</h3>':i===5?'<h3>Worship Service</h3>':"")+'<div style="border-bottom:1px solid #8884;padding:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><strong>'+esc(label)+'</strong><strong style="color:'+(uid?"#258353":"#b7791f")+'">'+(uid?"✓ Filled":"○ Open")+'</strong></div><div class="muted">'+esc(person)+'</div>'+requestUI(id,uid)+((admin||r.uid===user.uid)&&r.uid?'<button type="button" data-absence="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">'+(w.unavailable?"Mark regular member available":"Mark unavailable this Sunday")+'</button>':"")+(admin?'<details style="margin-top:8px"><summary>Manage assignment</summary><label>Regular member<select class="field" data-regular="'+id+'" '+(busy?"disabled":"")+'>'+opts(r.uid)+'</select></label><label>Substitute for this Sunday<select class="field" data-sub="'+id+'" '+(busy?"disabled":"")+'>'+opts(w.substituteUid)+'</select></label></details>':"")+'</div>';}).join(""))+'</section>';
+ root.innerHTML='<section class="card" style="margin:0 0 20px;padding:16px;border:1px solid currentColor;border-radius:16px"><h2 style="margin:0">Sunday Service Roster</h2><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0"><button type="button" data-week="-7" aria-label="Previous Sunday">‹</button><strong>'+esc(new Date(day+"T12:00:00Z").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}))+'</strong><button type="button" data-week="7" aria-label="Next Sunday">›</button></div>'+ (error?'<p class="error" role="alert">'+esc(error)+'</p>':"")+(feedback?'<p class="notice" role="status">'+esc(feedback)+'</p>':"")+(!ready||!weekReady?'<p class="muted">Loading roster…</p>':'<p><strong>'+count+' of '+roles.length+' filled</strong> · '+(roles.length-count)+' open</p><progress style="width:100%" value="'+count+'" max="'+roles.length+'"></progress>'+roles.map(([id,label],i)=>{const {r,w,uid,label:person}=actual(id);return (i===0?'<h3>Sunday School</h3>':i===5?'<h3>Worship Service</h3>':"")+'<div style="border-bottom:1px solid #8884;padding:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><strong>'+esc(label)+'</strong><strong style="color:'+(uid?"#258353":"#b7791f")+'">'+(uid?"✓ Filled":"○ Open")+'</strong></div><div class="muted">'+esc(person)+'</div>'+requestUI(id,uid)+backupUI(id,uid)+((admin||r.uid===user.uid)&&r.uid?'<button type="button" data-absence="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">'+(w.unavailable?"Mark regular member available":"Mark unavailable this Sunday")+'</button>':"")+(admin?'<details style="margin-top:8px"><summary>Manage assignment</summary><label>Regular member<select class="field" data-regular="'+id+'" '+(busy?"disabled":"")+'>'+opts(r.uid)+'</select></label><label>Substitute for this Sunday<select class="field" data-sub="'+id+'" '+(busy?"disabled":"")+'>'+opts(w.substituteUid)+'</select></label></details>':"")+'</div>';}).join(""))+'</section>';
+ for(const id of expanded){const panel=root.querySelector('[data-backup-panel="'+id+'"]');if(panel)panel.open=true;}
  }
  function watchWeek(){weekStop();requestStop();requests=[];requestReady=false;overrides=new Map();weekReady=false;render();const current=day;weekStop=onSnapshot(collection(db,"sundayWeeks",current,"roles"),s=>{if(disposed||day!==current)return;overrides=new Map(s.docs.map(d=>[d.id,d.data()]));weekReady=true;render();},()=>{error="Sunday roster unavailable. Please contact an administrator.";render();});
  const base=collection(db,"sundayRequests");
  const q=admin?query(base,where("date","==",current)):query(base,where("date","==",current),where("uid","==",user.uid));
  requestStop=onSnapshot(q,s=>{if(disposed||day!==current)return;requests=s.docs.map(d=>({id:d.id,...d.data()}));requestReady=true;render();},()=>{if(disposed||day!==current)return;error="Unable to load serving requests.";render();});
  }
- async function save(fn){if(busy)return;busy=true;error="";render();try{await fn();}catch(e){error="Unable to save roster: "+(e.code||e.message);}finally{busy=false;render();}}
+ async function save(fn){if(busy)return;busy=true;error="";feedback="";render();try{await fn();}catch(e){error="Unable to save roster: "+(e.code||e.message);}finally{busy=false;render();}}
  const click=e=>{const b=e.target.closest("button");if(!b||busy)return;
  const date=day;
- if(b.dataset.request){const id=b.dataset.request;if(actual(id).uid||date<sunday())return;save(()=>setDoc(requestRef(date,id,user.uid),{date,role:id,uid:user.uid,name:profile.displayName,status:"pending"}));return;}
+ if(admin&&b.dataset.saveBackups){
+  const id=b.dataset.saveBackups, uids=[...root.querySelectorAll('input[data-backup-role="'+id+'"]:checked')].map(x=>x.value);
+  save(()=>setDoc(doc(db,"sundayBackups",id),{uids}));return;
+ }
+ if(admin&&b.dataset.broadcast){
+  const id=b.dataset.broadcast;if(actual(id).uid||!confirm("Notify all approved members of this opening?"))return;
+  save(()=>alertRoster("broadcast",date,id));return;
+ }
+ if(b.dataset.request){const id=b.dataset.request;if(actual(id).uid||date<sunday())return;save(async()=>{await setDoc(requestRef(date,id,user.uid),{date,role:id,uid:user.uid,name:profile.displayName,status:"pending"});await alertRoster("request",date,id);});return;}
  if(b.dataset.withdraw){save(()=>deleteDoc(requestRef(date,b.dataset.withdraw,user.uid)));return;}
  if(admin&&(b.dataset.approve||b.dataset.decline)){
   const p=requests.find(x=>x.id===(b.dataset.approve||b.dataset.decline));if(!p)return;
   const target=requestRef(date,p.role,p.uid);
-  save(()=>runTransaction(db,async tx=>{
+  save(async()=>{await runTransaction(db,async tx=>{
    const req=await tx.get(target);if(!req.exists()||req.data().status!=="pending")throw Error("Request is no longer pending.");
    if(b.dataset.decline){tx.update(target,{status:"declined"});return;}
    const rr=await tx.get(ref(p.role)), ww=await tx.get(weekRef(p.role,date)), person=await tx.get(doc(db,"users",p.uid));
@@ -53,13 +86,14 @@ export function mountSundayRoster(root,user,profile){
    if(person.data()?.status!=="approved")throw Error("Member is no longer approved.");
    tx.set(weekRef(p.role,date),{unavailable:!!w.unavailable,substituteUid:p.uid,substituteName:person.data().displayName});
    tx.update(target,{status:"approved"});
-  }));return;
+  });if(b.dataset.approve)await alertRoster("approval",date,p.role,p.uid);});return;
  }
- if(b.dataset.week){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+Number(b.dataset.week));day=dateKey(d);watchWeek();}else if(b.dataset.absence){const id=b.dataset.absence,target=weekRef(id);save(()=>runTransaction(db,async tx=>{const s=await tx.get(target),w=s.data()||{};tx.set(target,{unavailable:!w.unavailable,substituteUid:w.substituteUid||"",substituteName:w.substituteName||""});}));}};
- const change=e=>{const id=e.target.dataset.regular||e.target.dataset.sub;if(!id||!admin)return;const uid=e.target.value,n=members.find(m=>m.id===uid)?.name||"";if(e.target.dataset.regular)save(()=>setDoc(ref(id),{uid,name:n}));else {const target=weekRef(id);save(()=>runTransaction(db,async tx=>{const s=await tx.get(target),w=s.data()||{};tx.set(target,{unavailable:!!w.unavailable,substituteUid:uid,substituteName:n});}));}};
+ if(b.dataset.week){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+Number(b.dataset.week));day=dateKey(d);watchWeek();}else if(b.dataset.absence){const id=b.dataset.absence,target=weekRef(id);save(async()=>{const opened=await runTransaction(db,async tx=>{const s=await tx.get(target),w=s.data()||{};tx.set(target,{unavailable:!w.unavailable,substituteUid:w.substituteUid||"",substituteName:w.substituteName||""});return !w.unavailable&&!w.substituteUid;});if(opened&&date>=sunday())await alertRoster("vacancy",date,id);});}};
+ const change=e=>{const id=e.target.dataset.regular||e.target.dataset.sub;if(!id||!admin)return;const uid=e.target.value,n=members.find(m=>m.id===uid)?.name||"";const date=day,wasFilled=!!actual(id).uid;if(e.target.dataset.regular)save(async()=>{await setDoc(ref(id),{uid,name:n});if(wasFilled&&!uid&&!actual(id).w.substituteUid&&date>=sunday())await alertRoster("vacancy",date,id);});else {const target=weekRef(id);save(async()=>{const opened=await runTransaction(db,async tx=>{const rr=await tx.get(ref(id)),s=await tx.get(target),w=s.data()||{};tx.set(target,{unavailable:!!w.unavailable,substituteUid:uid,substituteName:n});return !!w.substituteUid&&!uid&&(w.unavailable||!rr.data()?.uid);});if(opened&&date>=sunday())await alertRoster("vacancy",date,id);});}};
  root.addEventListener("click",click);root.addEventListener("change",change);
  const stop=onSnapshot(collection(db,"sundayRoles"),s=>{regular=new Map(s.docs.map(d=>[d.id,d.data()]));ready=true;render();},()=>{error="Sunday roster unavailable. Please contact an administrator.";render();});
+ if(admin)backupStop=onSnapshot(collection(db,"sundayBackups"),snap=>{backups=new Map(snap.docs.map(d=>[d.id,d.data().uids||[]]));render();},()=>{error="Unable to load backup assignments.";render();});
  if(admin)Promise.all([getDocs(collection(db,"users")),getDocs(collection(db,"rosterMembers"))]).then(([s,m])=>{members=s.docs.filter(d=>d.data().status==="approved").map(d=>({id:d.id,name:d.data().displayName||"Member"})).concat(m.docs.map(d=>({id:"roster:"+d.id,name:d.data().name}))).sort((a,b)=>a.name.localeCompare(b.name));render();}).catch(()=>{error="Unable to load approved members.";render();});
  watchWeek();
- return ()=>{disposed=true;stop();weekStop();requestStop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
+ return ()=>{disposed=true;stop();weekStop();requestStop();backupStop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
 }

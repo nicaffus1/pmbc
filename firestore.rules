@@ -777,6 +777,13 @@ service cloud.firestore {
         || (ownRole() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unavailable'])));
     }
 
+    match /sundayBackups/{role} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && sundayRole(role)
+        && request.resource.data.keys().hasOnly(['uids'])
+        && request.resource.data.uids is list
+        && request.resource.data.uids.size() <= 100;
+    }
     function sundayWeekPath(date, role) {
       return /databases/$(database)/documents/sundayWeeks/$(date)/roles/$(role);
     }
