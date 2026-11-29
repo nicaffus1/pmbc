@@ -84,3 +84,6 @@
  body>.bulletin-print-only .worship-item-title,body>.bulletin-print-only .worship-display-row>span,body>.bulletin-print-only .worship-display-row>ul,body>.bulletin-print-only .bulletin-lines{font-size:11pt;line-height:1.45}
  body>.bulletin-print-only .worship-display{gap:5pt}
 }
+
+/* Separate monthly pre-business and regular meeting notes. */
+.meeting-section{padding:16px 0 4px;border-top:1px solid #8799ad55}.meeting-section+.meeting-section{margin-top:20px}.meeting-section>h2{font-size:19px;line-height:1.35;margin:0 0 6px}.meeting-section>p{font-size:13px;line-height:1.5;margin:0 0 14px}.meeting-section .meeting-editor{margin-top:8px}.meeting-section .meeting-editor form{gap:12px}.meeting-section .meeting-editor textarea{min-height:92px;resize:vertical}.meeting-section .meeting-category:last-of-type{padding-bottom:14px}.meeting-nav strong{font-size:15px;line-height:1.4}.meeting-category summary>span{white-space:nowrap}
