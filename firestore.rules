@@ -724,7 +724,7 @@ service cloud.firestore {
 
     // No access to other collections until they have dedicated rules.
     function defaultSundayRole(id) {
-      return id in ['adult','young-adult','teen','primary','tiny-tots','superintendent','piano','song','sound','special','scripture'];
+      return id in ['adult','young-adult','teen','primary','tiny-tots','superintendent','piano','song','sound','special','scripture','wed-teacher','wed-meal'];
     }
     function templatePath(id) {
       return /databases/$(database)/documents/sundayTemplate/$(id);
@@ -743,7 +743,7 @@ service cloud.firestore {
         let d = request.resource.data;
         return d.keys().hasOnly(['label','group','start','end','order'])
           && d.label is string && d.label.size() > 0 && d.label.size() <= 80
-          && d.group in ['school','worship']
+          && d.group in ['school','worship','teachers','meals']
           && d.start is string && (d.start == '' || d.start.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
           && d.end is string && (d.end == '' || d.end.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
           && d.order is int
