@@ -166,10 +166,7 @@ function home() {
    <div id="home-events"><p class="muted">Loading events…</p></div>
    <div id="home-event-history"></div>
  </section>
- <section class="home-video-section" aria-label="Latest church sermons">
-  <div class="home-heading"><h2>Latest Sermons</h2><a href="#videos" class="video-top-link">View all</a></div>
-  <div id="home-video-list"><p class="muted">Loading latest sermons…</p></div>
- </section>`;
+`;
 }
 function bulletin(){return '<div id="bulletin-root"></div>';}
 function missions(){return '<div id="resource-root"></div>';}
@@ -332,7 +329,7 @@ function render(){
  unmountFacebookPosts();
  screen.innerHTML=views[section]();
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
- if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts();mountVideos(false); }
+ if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
  if(section==="videos") mountVideos(true,isAdmin());
  if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),isAdmin());
  if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,isAdmin(),isApproved());
