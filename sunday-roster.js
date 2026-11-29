@@ -9,7 +9,7 @@ export function mountSundayRoster(root,user,profile){
  const admin=profile.role==="admin";let day=sunday(), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{};
  const ref=(id)=>doc(db,"sundayRoles",id);
  const weekRef=(id,date=day)=>doc(db,"sundayWeeks",date,"roles",id);
- const opts=(selected,manualName)=>'<option value="">Unassigned</option>'+(!selected&&manualName?'<option value="" selected disabled>'+esc(manualName)+' (name only)</option>':"")+members.map(m=>'<option value="'+esc(m.id)+'" '+(selected===m.id?"selected":"")+'>'+esc(m.name)+'</option>').join("");
+ const opts=(selected,manualName)=>'<option value="">Unassigned</option>'+(!selected&&manualName?'<option value="__manual__" selected disabled>'+esc(manualName)+' (name only)</option>':"")+members.map(m=>'<option value="'+esc(m.id)+'" '+(selected===m.id?"selected":"")+'>'+esc(m.name)+'</option>').join("");
  const name=(uid,fallback)=>members.find(m=>m.id===uid)?.name||fallback||"Assigned member";
  const actual=(id)=>{const r=regular.get(id)||{},w=overrides.get(id)||{};return {r,w,uid:w.substituteUid||w.substituteName||(!w.unavailable?(r.uid||r.name):"")||"",label:(w.substituteUid||w.substituteName)?name(w.substituteUid,w.substituteName):!w.unavailable&&(r.uid||r.name)?name(r.uid,r.name):"Substitute needed"};};
  function render(){
