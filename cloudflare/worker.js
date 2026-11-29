@@ -69,12 +69,13 @@ async function optionalDoc(access,path){
 const rosterRoles={"adult":"Adult Sunday School","young-adult":"Young Adult Sunday School","teen":"Teen Sunday School","primary":"Primary Sunday School","tiny-tots":"Tiny Tots Sunday School","superintendent":"Devotion / Superintendent","piano":"Piano Player","song":"Song Leader","sound":"Sound Tech","special":"Special Music","scripture":"Closing Scripture"};
 async function rosterNotice(access,uid,profile,input){
  const {event,date,role,requester}=input;
- if(!Object.hasOwn(rosterRoles,role)||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","absence","broadcast"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
+ if(typeof role!=="string"||(!Object.hasOwn(rosterRoles,role)&&!/^custom-[a-f0-9-]{36}$/.test(role))||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","absence","broadcast"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
  const admin=field(profile,"role")==="admin";
- const [regular,week]=await Promise.all([optionalDoc(access,"sundayRoles/"+role),optionalDoc(access,"sundayWeeks/"+date+"/roles/"+role)]);
+ const [regular,week,template]=await Promise.all([optionalDoc(access,"sundayRoles/"+role),optionalDoc(access,"sundayWeeks/"+date+"/roles/"+role),optionalDoc(access,"sundayTemplate/"+role)]);
+ if((!template&&!Object.hasOwn(rosterRoles,role))||(field(template,"start")&&date<field(template,"start"))||(field(template,"end")&&date>=field(template,"end")))throw Object.assign(Error("Position is not scheduled for this Sunday."),{status:409});
  const vacant=!field(week,"substituteUid")&&(!field(regular,"uid")||field(week,"unavailable")===true);
  let audience="targeted",recipients=[],title="",body="",version="";
- const label=rosterRoles[role], when=date;
+ const label=field(template,"label")||rosterRoles[role], when=date;
  if(event==="request"||event==="approval"){
   const target=event==="request"?uid:requester;
   if(typeof target!=="string"||!target||target.length>128||target.includes("/")||(event==="approval"&&!admin))throw Object.assign(Error("Not authorized."),{status:403});
