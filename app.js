@@ -11,6 +11,7 @@ import { mountCareBoard, unmountCareBoard } from "./care-board.js";
 import { mountServe, unmountServe } from "./serve.js";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
 import { mountNotifications, unmountNotifications } from "./notifications.js?v=members1";
+import { mountPushPreferences } from "./push-client.js";
 import { mountVideos, unmountVideos } from "./videos.js";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js";
@@ -257,6 +258,7 @@ function accountPage() {
  ${accountError ? `<p role="alert" class="error">${escapeHTML(accountError)}</p>` : ""}
  ${user ? (review && isAdmin()? adminView() : account()) : form()}
  ${appearanceCard()}
+ ${isApproved()?'<section class="card" id="account-push"><h2>Notifications</h2><label class="theme-toggle-row"><span><strong>Phone alerts</strong><small>Receive church push notifications on this device.</small></span><input type="checkbox" role="switch" disabled></label><p class="section-note" role="status">Checking this device…</p><p class="section-note">On iPhone, open PMBC from its Home Screen icon.</p></section>':""}
  </div>`;
 }
 function connect() {
@@ -337,6 +339,7 @@ function render(){
  if(section==="business") mountBusinessMeetings(screen.querySelector("#business-root"),user,profile);
  if(section==="help") mountHelpBoard(screen.querySelector("#help-root"),user,profile);
  if(section==="care") mountCareBoard(screen.querySelector("#care-root"),isAdmin());
+ if(section==="account") mountPushPreferences(screen.querySelector("#account-push"),user,profile);
  if(section==="notifications") mountNotifications(screen.querySelector("#notifications-root"),user,profile);
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
