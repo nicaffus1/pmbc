@@ -50,3 +50,5 @@
 
 /* Dark theme feature navigation and journal contrast. */
 .dark-mode .feature-link span,.dark-mode .journal-row small{color:#bfd0df;opacity:1}.dark-mode .feature-link .arrow,.dark-mode .resource-details summary,.dark-mode .resource-manage summary,.dark-mode .resource-create summary,.dark-mode .help-back{color:#a1e4ed}.dark-mode .meeting-category summary,.dark-mode .meeting-editor summary,.dark-mode .help-completed>summary,.dark-mode .more-resources>summary,.dark-mode .journal-row,.dark-mode .help-row summary{color:#eaf3fa}
+
+.sermon-edit{margin-top:8px;width:100%;font-size:.85rem}#sermon-pages{margin-top:16px}#sermon-pages:empty{display:none}.sermon-playlist-group>button{margin-top:12px}
