@@ -26,7 +26,7 @@ function cards(items){
 function show(section,all,admin=false,identity=active){
  const target=document.querySelector(section);if(!target)return;
  const items=(cache?.videos||[]).filter(v=>/^[a-zA-Z0-9_-]{11}$/.test(String(v.id||"")));
- if(all){renderSermonLibrary(target,items,admin,()=>active===identity,cache?.archiveComplete===true);return;}
+ if(all){renderSermonLibrary(target,items,admin,()=>active===identity);return;}
  if(!items.length){
   target.innerHTML='<p class="section-note">Recent sermons could not be loaded. You can still watch on YouTube.</p>'+
    '<a class="video-more-link" href="'+CHANNEL+'" target="_blank" rel="noopener noreferrer">Visit our YouTube channel →</a>';
@@ -70,7 +70,7 @@ export function mountVideos(all=false,admin=false){
    if(!response.ok)throw Error("YouTube feed unavailable");
    const data=await response.json();
    if(!Array.isArray(data.videos))throw Error("Invalid video feed");
-   cache={videos:data.videos,archiveComplete:data.archiveComplete};updated=Date.now();
+   cache={videos:data.videos};updated=Date.now();
    if(active===identity)show(section,all,admin,identity);
   }).catch(error=>{
    if(error.name!=="AbortError"&&active===identity)show(section,all,admin,identity);
