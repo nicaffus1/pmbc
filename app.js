@@ -190,7 +190,7 @@ function adminHub(){
  <a class="feature-link" href="#studies"><div><strong>Discipleship</strong><span>Manage Bible studies</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Manage class and ministry notices</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#hymns"><div><strong>Hymnal</strong><span>Maintain song references and links</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#help"><div><strong>Help Board</strong><span>Review practical needs and volunteers</span></div><b class="arrow">›</b></a></section>`;
+ <a class="feature-link" href="#serve?section=needs"><div><strong>Help Board</strong><span>Review practical needs and volunteers</span></div><b class="arrow">›</b></a></section>`;
 }
 function visitor(){return `<section class="visitor-intro"><span class="eyebrow">Welcome to Providence</span><h1>Plan Your Visit</h1><p>We would be glad to worship with you at Providence Missionary Baptist Church in Center, Texas.</p></section>
  <article class="card"><h2>Come Visit</h2><p><strong>Providence Missionary Baptist Church</strong></p>
@@ -262,7 +262,7 @@ function connect() {
  const visit = '<a class="feature-link" href="#visitor"><div><strong>Plan Your Visit</strong><span>Welcome information for guests</span></div><b class="arrow">›</b></a>';
  const resources = '<a class="feature-link" href="#missions"><div><strong>Missions &amp; Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a><a class="feature-link" href="#studies"><div><strong>Bible Study &amp; Discipleship</strong><span>Scripture, studies and spiritual growth</span></div><b class="arrow">›</b></a>';
  return `<h1>Connect</h1><p class="muted">Grow in faith, care for one another and get involved in church life.</p>
- ${isApproved()?'<a class="feature-link" href="#help"><div><strong>Church Needs &amp; Help</strong><span>Share a need or offer practical help</span></div><b class="arrow">›</b></a><a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>':''}
+ ${isApproved()?'<a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>':''}
  ${resources}
  ${visit}
  ${!isApproved()?'<a class="feature-link" href="#account">'+(user?"View membership status":"Member sign in")+'</a>':''}`;
@@ -340,7 +340,7 @@ function render(){
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {members:"more",visitor:"connect",help:"connect",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
+ const parentTab = {members:"more",visitor:"connect",help:"serve",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);

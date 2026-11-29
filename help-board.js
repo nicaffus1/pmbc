@@ -2,7 +2,7 @@
 import {db} from "./firebase.js";
 import {collection,doc,addDoc,onSnapshot,query,where,serverTimestamp,updateDoc,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let root=null,user=null,profile=null,stops=[],requests=new Map(),responseStops=new Map(),responses=new Map(),seen=new Set(),message="";
+let root=null,user=null,profile=null,stops=[],requests=new Map(),responseStops=new Map(),responses=new Map(),seen=new Set(),message="",embedded=false;
 const approved=()=>!!user&&profile?.status==="approved";
 const admin=()=>approved()&&profile?.role==="admin";
 function draw(){
@@ -14,7 +14,7 @@ function draw(){
  const requestedId = new URLSearchParams(location.hash.split("?")[1]).get("need");
  const selected = items.findIndex(([id])=>id===requestedId);
  if(selected>0) items.unshift(items.splice(selected,1)[0]);
- root.innerHTML='<a class="help-back" href="#connect">‹ Connect</a><header class="resource-intro help-intro"><h1>Church Needs &amp; Help</h1><p class="muted">Share practical needs and lend a helping hand.</p></header>'+
+ root.innerHTML=(embedded?'<header class="resource-intro help-intro"><h2>Church Needs &amp; Help</h2><p class="muted">Share practical needs and lend a helping hand.</p></header>':'<a class="help-back" href="#serve?section=needs">‹ Serve</a><header class="resource-intro help-intro"><h1>Church Needs &amp; Help</h1><p class="muted">Share practical needs and lend a helping hand.</p></header>')+
  (!approved()?'<article class="card">Sign in with an approved church account to view or offer help.</article>':
  '<details class="card resource-create help-create"><summary><span>+ Share a need</span><span aria-hidden="true">⌄</span></summary><form id="newNeedForm" class="stack">'+
  '<label>What is needed?<input class="field" name="title" required minlength="3" maxlength="120" placeholder="A meal, a ride, help moving…"></label>'+
@@ -74,8 +74,8 @@ async function closeNeed(id){
  try{await updateDoc(doc(db,"helpRequests",id),{status:"completed",updatedAt:serverTimestamp()});message="Marked completed.";draw();}
  catch(err){message="Could not update: "+(err.code||"check access");draw();}
 }
-export function mountHelpBoard(target,currentUser,currentProfile){
- unmountHelpBoard();root=target;user=currentUser;profile=currentProfile;draw();
+export function mountHelpBoard(target,currentUser,currentProfile,options={}){
+ unmountHelpBoard();root=target;user=currentUser;profile=currentProfile;embedded=!!options.embedded;draw();
  if(!approved())return;
  const all=collection(db,"helpRequests");
  const qs=admin()?[all]:[query(all,where("status","==","open")),query(all,where("authorId","==",user.uid))];
