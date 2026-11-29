@@ -735,12 +735,13 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 80;
     }
     function rosterEntryPath(uid) {
-      return /databases/$(database)/documents/rosterMembers/$(uid.split(':')[1]);
+      let memberId = uid.split(':')[1];
+      return /databases/$(database)/documents/rosterMembers/$(memberId);
     }
     function rosterPerson(uid, name) {
       return uid is string && name is string &&
         ((uid == '' && name == '') ||
-          (uid.matches('^roster:[A-Za-z0-9]+
+          (uid.matches('^roster:[A-Za-z0-9]+$') && exists(rosterEntryPath(uid)) && get(rosterEntryPath(uid)).data.name == name) ||
           (uid != '' && exists(userPath(uid)) &&
             get(userPath(uid)).data.status == 'approved' &&
             get(userPath(uid)).data.displayName == name));
@@ -765,44 +766,6 @@ service cloud.firestore {
       function ownRole() {
         return approvedMember() && exists(regularRole(id))
           && !get(regularRole(id)).data.uid.matches('^roster:.*')
-          && get(regularRole(id)).data.uid == request.auth.uid;
-      }
-      allow read: if approvedMember();
-      allow create: if validWeek() && (
-        (isAdmin() && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName))
-        || (ownRole() && request.resource.data.substituteUid == '' && request.resource.data.substituteName == ''));
-      allow update: if validWeek() && (
-        (isAdmin() && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName))
-        || (ownRole() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unavailable'])));
-    }
-
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-) && exists(rosterEntryPath(uid)) && get(rosterEntryPath(uid)).data.name == name) ||
-          (uid != '' && exists(userPath(uid)) &&
-            get(userPath(uid)).data.status == 'approved' &&
-            get(userPath(uid)).data.displayName == name));
-    }
-    function regularRole(id) {
-      return /databases/$(database)/documents/sundayRoles/$(id);
-    }
-    match /sundayRoles/{id} {
-      allow read: if approvedMember();
-      allow create, update: if isAdmin() && sundayRole(id)
-        && request.resource.data.keys().hasOnly(['uid','name'])
-        && rosterPerson(request.resource.data.uid, request.resource.data.name);
-    }
-    match /sundayWeeks/{date}/roles/{id} {
-      function validWeek() {
-        return sundayRole(id) && date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-          && request.resource.data.keys().hasOnly(['unavailable','substituteUid','substituteName'])
-          && request.resource.data.unavailable is bool
-          && request.resource.data.substituteUid is string
-          && request.resource.data.substituteName is string;
-      }
-      function ownRole() {
-        return approvedMember() && exists(regularRole(id))
           && get(regularRole(id)).data.uid == request.auth.uid;
       }
       allow read: if approvedMember();
