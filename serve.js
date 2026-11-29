@@ -1,5 +1,6 @@
 import { mountSundayRoster } from "./sunday-roster.js";
-let stopSundayRoster=()=>{};
+import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
+let stopSundayRoster=()=>{}, helpMounted=false;
 // PMBC Serve — ministry positions and member opt-in, backed by Firestore.
 import { db } from "./firebase.js";
 import {
@@ -722,6 +723,7 @@ function onSubmit(event){
 }
 export function unmountServe(){
  stopSundayRoster();stopSundayRoster=()=>{};
+ if(helpMounted){unmountHelpBoard();helpMounted=false;}
  sequence++;
  for(const unsub of stops){try{unsub();}catch{}}
  for(const unsub of rosterSubscriptions.values()){try{unsub();}catch{}}
@@ -738,10 +740,22 @@ export function mountServe(container,user,userProfile){
  if(!root)return;
  if(!approved()){
    root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
-    <p class="notice">${!account?"Sign in to view the Sunday service roster.":"Your membership must be approved to view the Sunday service roster."}</p>`;
+    <p class="notice">${!account?"Sign in to view worship services and church needs.":"Your membership must be approved to view worship services and church needs."}</p>`;
    return;
  }
  root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
- <div id="sundayRoster"></div>`;
- stopSundayRoster=mountSundayRoster(root.querySelector("#sundayRoster"),account,profile);
+ <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
+ <div id="serveSection"></div>`;
+ const panel=root.querySelector("#serveSection");
+ const selectSection=section=>{
+  stopSundayRoster();stopSundayRoster=()=>{};
+  if(helpMounted){unmountHelpBoard();helpMounted=false;}
+  for(const b of root.querySelectorAll("[data-serve-section]"))b.setAttribute("aria-pressed",String(b.dataset.serveSection===section));
+  panel.replaceChildren();
+  if(section==="needs"){helpMounted=true;mountHelpBoard(panel,account,profile,{embedded:true});}
+  else stopSundayRoster=mountSundayRoster(panel,account,profile);
+ };
+ for(const b of root.querySelectorAll("[data-serve-section]"))b.addEventListener("click",()=>{if(b.getAttribute("aria-pressed")!=="true")selectSection(b.dataset.serveSection);});
+ const initial=new URLSearchParams(location.hash.split("?")[1]).get("section")==="needs"?"needs":"worship";
+ selectSection(initial);
 }
