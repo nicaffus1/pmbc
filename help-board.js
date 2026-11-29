@@ -9,19 +9,20 @@ function draw(){
  if(!root)return;
  const expanded=new Set([...root.querySelectorAll("details[data-need][open]")].map(el=>el.dataset.need));
  const draft=root.querySelector("#newNeedForm");const draftValues=draft?Object.fromEntries(new FormData(draft)):null;const creating=!!draft?.closest("details")?.open;
+ const completedOpen=!!root.querySelector(".help-completed")?.open;
  const items=[...requests.entries()].filter(([id,x])=>x.status==="open"||admin()||x.authorId===user?.uid).sort((a,b)=>(b[1].createdAt?.toMillis?.()||0)-(a[1].createdAt?.toMillis?.()||0));
  const requestedId = new URLSearchParams(location.hash.split("?")[1]).get("need");
  const selected = items.findIndex(([id])=>id===requestedId);
  if(selected>0) items.unshift(items.splice(selected,1)[0]);
- root.innerHTML='<header class="resource-intro"><h2>Church Needs &amp; Help</h2><p class="muted">Practical ways to help one another. Avoid posting sensitive personal details.</p></header>'+
+ root.innerHTML='<a class="help-back" href="#connect">‹ Connect</a><header class="resource-intro help-intro"><h1>Church Needs &amp; Help</h1><p class="muted">Share practical needs and lend a helping hand.</p></header>'+
  (!approved()?'<article class="card">Sign in with an approved church account to view or offer help.</article>':
- '<details class="card resource-create"><summary>+ Share a practical need</summary><form id="newNeedForm" class="stack">'+
+ '<details class="card resource-create help-create"><summary><span>+ Share a need</span><span aria-hidden="true">⌄</span></summary><form id="newNeedForm" class="stack">'+
  '<label>What is needed?<input class="field" name="title" required minlength="3" maxlength="120" placeholder="A meal, a ride, help moving…"></label>'+
  '<label>Category<select class="field" name="category"><option>Meals</option><option>Transportation</option><option>Home or yard</option><option>Other</option></select></label>'+
  '<label>Details<textarea class="field" name="details" required minlength="5" maxlength="800" rows="4"></textarea></label>'+
- '<button class="button" type="submit">Post need</button></form></details>'+
+ '<p class="section-note">Please avoid posting sensitive personal details.</p><button class="button" type="submit">Post need</button></form></details>'+
  (message?'<p class="notice" role="status">'+esc(message)+'</p>':"")+
- ('<section class="card help-list"><h3>Open needs</h3>'+(items.filter(([,r])=>r.status==="open").map(([id,r])=>card(id,r)).join("")||'<p class="muted">No open needs.</p>')+'</section>'+(items.some(([,r])=>r.status!=="open")?'<details class="card"><summary>Completed needs</summary>'+items.filter(([,r])=>r.status!=="open").map(([id,r])=>card(id,r)).join("")+'</details>':"")));
+ ('<section class="card help-list"><div class="help-list-heading"><h2>Open needs</h2><span class="muted">'+items.filter(([,r])=>r.status==="open").length+'</span></div>'+(items.filter(([,r])=>r.status==="open").map(([id,r])=>card(id,r)).join("")||'<p class="muted help-empty">There are no open needs right now.</p>')+'</section>'+(items.some(([,r])=>r.status!=="open")?'<details class="card help-completed" '+(completedOpen?"open":"")+'><summary>Completed needs</summary>'+items.filter(([,r])=>r.status!=="open").map(([id,r])=>card(id,r)).join("")+'</details>':"")));
  for(const el of root.querySelectorAll("details[data-need]"))if(expanded.has(el.dataset.need)||el.dataset.need===requestedId)el.open=true;
  const form=root.querySelector("#newNeedForm");if(form&&draftValues){for(const [k,v] of Object.entries(draftValues))if(form.elements.namedItem(k))form.elements.namedItem(k).value=v;if(creating)form.closest("details").open=true;}
  form?.addEventListener("submit",createNeed);
@@ -31,7 +32,7 @@ function draw(){
 }
 function card(id,r){
  const own=r.authorId===user.uid,offer=responses.get(id)||[],mine=offer.some(x=>x.memberId===user.uid);
- return '<details class="help-item help-row" data-need="'+esc(id)+'"><summary><span><strong>'+esc(r.title)+'</strong><small class="muted">'+esc(r.category)+' · '+esc(r.authorName)+'</small></span><span class="help-status">'+(r.status==="open"?"Open":"Completed")+'</span></summary><div class="help-expanded">'+
+ return '<details class="help-item help-row" data-need="'+esc(id)+'"><summary><span><strong>'+esc(r.title)+'</strong><small class="muted">'+esc(r.category)+' · '+esc(r.authorName)+'</small></span><span class="help-row-end"><span class="help-status '+(r.status==="open"?"is-open":"is-completed")+'">'+(r.status==="open"?"Open":"Completed")+'</span><span class="help-chevron" aria-hidden="true">⌄</span></span></summary><div class="help-expanded">'+
  '<p>'+esc(r.details).replace(/\n/g,"<br>")+'</p>'+
  '<p class="section-note">Posted by '+esc(r.authorName)+' · '+(r.status==="open"?"Open":"Completed")+'</p>'+
  (r.status==="open"&&!own?'<button type="button" class="button outline" data-help-offer="'+esc(id)+'">'+(mine?"Withdraw offer":"I can help")+'</button>':"")+
