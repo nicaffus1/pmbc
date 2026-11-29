@@ -13,7 +13,7 @@ function draw(){
  const requestedId = new URLSearchParams(location.hash.split("?")[1]).get("need");
  const selected = items.findIndex(([id])=>id===requestedId);
  if(selected>0) items.unshift(items.splice(selected,1)[0]);
- root.innerHTML='<header class="resource-intro"><h2>Church Needs &amp; Help</h2><p class="muted">Practical ways to help one another.</p></header>'+
+ root.innerHTML='<header class="resource-intro"><h2>Church Needs &amp; Help</h2><p class="muted">Practical ways to help one another. Avoid posting sensitive personal details.</p></header>'+
  (!approved()?'<article class="card">Sign in with an approved church account to view or offer help.</article>':
  '<details class="card resource-create"><summary>+ Share a practical need</summary><form id="newNeedForm" class="stack">'+
  '<label>What is needed?<input class="field" name="title" required minlength="3" maxlength="120" placeholder="A meal, a ride, help moving…"></label>'+
@@ -56,7 +56,7 @@ async function createNeed(e){
  const f=e.currentTarget;
  const title=String(f.elements.namedItem("title").value).trim(),details=String(f.elements.namedItem("details").value).trim(),category=f.elements.namedItem("category").value;
  if(title.length<3||details.length<5)return;
- try{await addDoc(collection(db,"helpRequests"),{title,details,category,authorId:user.uid,authorName:profile.displayName||"Church Member",status:"open",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});f.reset();f.closest("details").open=false;message="Your request has been posted.";draw();}
+ try{await addDoc(collection(db,"helpRequests"),{title,details,category,authorId:user.uid,authorName:profile.displayName||"Church Member",status:"open",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});const live=root?.querySelector("#newNeedForm");if(live){live.reset();live.closest("details").open=false;}message="Your request has been posted.";draw();}
  catch(err){message="Could not post: "+(err.code||"check access");draw();}
 }
 async function toggleOffer(id){
