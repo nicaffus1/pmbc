@@ -60,6 +60,43 @@ async function firestore(url,access,method="GET",body){
  }
  return response.json();
 }
+async function optionalDoc(access,path){
+ const response=await fetch(DATABASE+"/"+path,{headers:{Authorization:"Bearer "+access}});
+ if(response.status===404)return null;
+ if(!response.ok)throw Error("Roster lookup failed.");
+ return response.json();
+}
+const rosterRoles={"adult":"Adult Sunday School","young-adult":"Young Adult Sunday School","teen":"Teen Sunday School","primary":"Primary Sunday School","tiny-tots":"Tiny Tots Sunday School","superintendent":"Devotion / Superintendent","piano":"Piano Player","song":"Song Leader","sound":"Sound Tech","special":"Special Music","scripture":"Closing Scripture"};
+async function rosterNotice(access,uid,profile,input){
+ const {event,date,role,requester}=input;
+ if(!Object.hasOwn(rosterRoles,role)||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","broadcast"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
+ const admin=field(profile,"role")==="admin";
+ const [regular,week]=await Promise.all([optionalDoc(access,"sundayRoles/"+role),optionalDoc(access,"sundayWeeks/"+date+"/roles/"+role)]);
+ const vacant=!field(week,"substituteUid")&&(!field(regular,"uid")||field(week,"unavailable")===true);
+ let audience="targeted",recipients=[],title="",body="",version="";
+ const label=rosterRoles[role], when=date;
+ if(event==="request"||event==="approval"){
+  const target=event==="request"?uid:requester;
+  if(typeof target!=="string"||!target||target.length>128||target.includes("/")||(event==="approval"&&!admin))throw Object.assign(Error("Not authorized."),{status:403});
+  const req=await optionalDoc(access,"sundayRequests/"+encode(date+"_"+role+"_"+target));
+  if(!req||field(req,"uid")!==target||field(req,"status")!==(event==="request"?"pending":"approved")||(event==="approval"&&field(week,"substituteUid")!==target))throw Object.assign(Error("Roster request not found or no longer current."),{status:409});
+  version=req.updateTime;
+  if(event==="request"){audience="admins";title="New serving request";body=String(field(req,"name"))+" requested "+label+" for "+when+".";}
+  else{recipients=[target];title="Serving request approved";body="You are approved to serve as "+label+" on "+when+".";}
+ }else{
+  if(!vacant||(!admin&&(event!=="vacancy"||field(regular,"uid")!==uid||field(week,"unavailable")!==true)))throw Object.assign(Error("Only a current vacancy may be announced."),{status:403});
+  title="Sunday position open";body=label+" needs a volunteer on "+when+". Open Serve to request the role.";
+  if(event==="broadcast"){audience="members";version=input.broadcastId;if(typeof version!=="string"||!/^[-a-zA-Z0-9]{10,80}$/.test(version))throw Object.assign(Error("Invalid broadcast."),{status:400});}
+  else{const backups=await optionalDoc(access,"sundayBackups/"+role);recipients=(backups?.fields?.uids?.arrayValue?.values||[]).map(v=>v.stringValue).filter(v=>typeof v==="string"&&v!==uid);version=(week?.updateTime||"none")+"-"+(regular?.updateTime||"none");if(!recipients.length)return null;}
+ }
+ const raw=event+"|"+date+"|"+role+"|"+(event==="request"?uid:event==="approval"?requester:"")+"|"+version;
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
+ const id="roster-"+hash;
+ const fields={title:{stringValue:title},body:{stringValue:body},audience:{stringValue:audience},kind:{stringValue:"serve"},linkTab:{stringValue:"serve"},active:{booleanValue:true},createdBy:{stringValue:uid},createdAt:{timestampValue:new Date().toISOString()}};
+ if(audience==="targeted")fields.recipientIds={arrayValue:{values:recipients.map(v=>({stringValue:v}))}};
+ const saved=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});
+ return {id,notice:saved.exists?await firestore(DATABASE+"/notifications/"+id,access):saved};
+}
 async function queryDocs(access,query){
  const response=await firestore(DATABASE+":runQuery",access,"POST",{structuredQuery:query});
  if(!Array.isArray(response))throw Error("Unexpected Firebase query result.");
@@ -94,8 +131,8 @@ async function sendOne(access,token,notice,id){
   message:{
    token,
    data:{
-    title:field(notice,"audience")==="targeted"?"Providence message":String(field(notice,"title")).slice(0,100),
-    body:field(notice,"audience")==="targeted"?"Open Providence to read your message.":String(field(notice,"body")).slice(0,500),
+    title:field(notice,"audience")==="targeted"&&field(notice,"kind")!=="serve"?"Providence message":String(field(notice,"title")).slice(0,100),
+    body:field(notice,"audience")==="targeted"&&field(notice,"kind")!=="serve"?"Open Providence to read your message.":String(field(notice,"body")).slice(0,500),
     url:ORIGIN+"/pmbc/#"+tab,notificationId:id
    },
    webpush:{headers:{Urgency:"normal"}}
@@ -247,22 +284,28 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||new URL(request.url).pathname!=="/send")return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/roster-alert"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
-   const {notificationId,offset=0}=await request.json();
-   if(typeof notificationId!=="string"||!(/^[A-Za-z0-9_-]{10,100}$/.test(notificationId))||
-    !Number.isInteger(offset)||offset<0||offset>MAX_DEVICES||offset%MAX_PER_BATCH!==0)
-    return cors(fail(400,"Invalid notification request."),origin);
+   const input=await request.json(),offset=input.offset??0;
+   if(!Number.isInteger(offset)||offset<0||offset>MAX_DEVICES||offset%MAX_PER_BATCH!==0)return cors(fail(400,"Invalid offset."),origin);
    const access=await serviceAccess(env);
    const profile=await firestore(DATABASE+"/users/"+encode(uid),access);
-   if(field(profile,"status")!=="approved"||field(profile,"role")!=="admin")
-    return cors(fail(403,"Only approved PMBC administrators can send push alerts."),origin);
-   const notice=await firestore(DATABASE+"/notifications/"+encode(notificationId),access);
+   if(field(profile,"status")!=="approved")return cors(fail(403,"Approved membership required."),origin);
+   let notificationId,notice;
+   if(new URL(request.url).pathname==="/roster-alert"){
+    const event=await rosterNotice(access,uid,profile,input);
+    if(!event)return cors(json({sent:0,failed:0,total:0,done:true}),origin);
+    notificationId=event.id;notice=event.notice;
+   }else{
+    notificationId=input.notificationId;
+    if(typeof notificationId!=="string"||!(/^[A-Za-z0-9_-]{10,100}$/.test(notificationId)))return cors(fail(400,"Invalid notification request."),origin);
+    if(field(profile,"role")!=="admin")return cors(fail(403,"Only approved PMBC administrators can send push alerts."),origin);
+    notice=await firestore(DATABASE+"/notifications/"+encode(notificationId),access);
+    if(field(notice,"createdBy")!==uid||field(notice,"active")!==true)return cors(fail(403,"You can send only your own active administrator notices."),origin);
+   }
    const audience=field(notice,"audience");
-   if(field(notice,"createdBy")!==uid||field(notice,"active")!==true||
-    !["members","admins","targeted"].includes(audience))
-    return cors(fail(403,"You can send only your own active administrator notices."),origin);
+   if(!["members","admins","targeted"].includes(audience))return cors(fail(403,"Invalid audience."),origin);
    const recipients=new Set((notice.fields?.recipientIds?.arrayValue?.values||[]).map(v=>v.stringValue));
    const tokens=await eligibleTokens(access,audience,recipients);
    const batch=tokens.slice(offset,offset+MAX_PER_BATCH);
