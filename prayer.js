@@ -38,6 +38,8 @@ function setNotice(message, error = false){
  const el = currentRoot?.querySelector("#prayerNotice");
  if(el){el.hidden = !message;el.className = error ? "error" : "notice";el.textContent = message;}
 }
+const categories=["Health & Healing","Family & Relationships","Spiritual Growth","Salvation","Provision & Work","Grief & Comfort","Church & Missions","Other"];
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 function formatDate(timestamp){
  if(!timestamp?.toDate)return "Just now";
  return timestamp.toDate().toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
@@ -57,6 +59,8 @@ function baseScreen(){
      <label for="requestText">Prayer request</label>
      <textarea class="field prayer-textarea" name="text" id="requestText" maxlength="2000" minlength="3"
        rows="4" placeholder="How can we pray?" required></textarea>
+     <label for="prayerCategory">Category</label><select class="field" name="category" id="prayerCategory">${categories.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
+     <label for="prayerStart">Beginning date</label><input class="field" type="date" name="beginDate" id="prayerStart" required value="${today()}" max="${today()}">
      <label for="requestVisibility">Who can see this request?</label>
      <select class="field" name="visibility" id="requestVisibility">
        <option value="members">Approved church members</option>
@@ -71,6 +75,7 @@ function baseScreen(){
          <option value="removed">Remove from prayer list</option>
        </select>
      </div>
+     <div id="answerFields" hidden><label for="answeredDate">Answered date</label><input class="field" type="date" id="answeredDate" name="answeredDate" max="${today()}"><label for="answerText">How was this prayer answered?</label><textarea class="field" id="answerText" name="answerText" rows="4" maxlength="2000" placeholder="Share how God answered this prayer."></textarea><p class="section-note">The answer follows the same privacy setting as the original request.</p></div>
      <div class="button-row">
        <button class="button" id="savePrayer" type="submit">Post Prayer Request</button>
        <button class="button outline" id="cancelPrayerEdit" type="button" hidden>Cancel Editing</button>
@@ -140,7 +145,7 @@ function drawList(){
  details.innerHTML=`<article class="card prayer-selected-detail">
    <div class="row"><h2>${esc(prayerName(p))}</h2>
      <span class="pill ${p.visibility==="leadership"?"warning":""}">${p.visibility==="leadership"?"Private":"Church Members"}</span></div>
-   <p class="section-note">Shared ${formatDate(p.createdAt)}${canEdit?" by "+esc(p.authorName):""}</p>
+   <p class="section-note">Beginning date: ${esc(p.beginDate||formatDate(p.createdAt))} · ${esc(p.category||"Uncategorized")} · Shared ${formatDate(p.createdAt)}${canEdit?" by "+esc(p.authorName):""}</p>
    <p class="prayer-body">${escapeRequestText(p.text)}</p>
    ${isAdmin()?`<p class="prayer-total">${total===undefined?"Loading prayer count…":total+" prayers recorded"}</p>`:""}
    ${canEdit?`<button class="button outline" type="button" data-edit-prayer="${esc(selectedPrayerId)}">Edit / Answer / Remove Request</button>`:""}
@@ -248,11 +253,13 @@ function resetEdit(){
  form.elements.namedItem("text").placeholder="How can we pray?";
  subject.placeholder="Enter a name";
  form.elements.namedItem("status").value="active";
+ form.elements.namedItem("beginDate").value=today();toggleAnswer();
  currentRoot.querySelector("#savePrayer").textContent="Post Prayer Request";
  currentRoot.querySelector("#cancelPrayerEdit").hidden=true;
  currentRoot.querySelector("#prayerStatusSection").hidden=true;
  currentRoot.querySelector("#prayerComposer").open=false;
 }
+function toggleAnswer(){const f=currentRoot?.querySelector("#prayerForm");if(!f)return;const show=f.elements.namedItem("status").value==="answered";currentRoot.querySelector("#answerFields").hidden=!show;for(const key of ["answeredDate","answerText"])f.elements.namedItem(key).required=show;if(show&&!f.elements.namedItem("answeredDate").value)f.elements.namedItem("answeredDate").value=today();}
 function toggleUnspoken(){
  const form=currentRoot?.querySelector("#prayerForm");
  if(!form)return;
@@ -273,6 +280,8 @@ async function submitPrayer(e){
  const suppliedText=String(f.elements.namedItem("text").value).trim();
  const visibility=f.elements.namedItem("visibility").value;
  const status=f.elements.namedItem("status").value;
+ const category=f.elements.namedItem("category").value,beginDate=f.elements.namedItem("beginDate").value,answeredDate=f.elements.namedItem("answeredDate").value,answerText=f.elements.namedItem("answerText").value.trim();
+ if(!categories.includes(category)||!beginDate||beginDate>today()||(status==="answered"&&(!answeredDate||answeredDate<beginDate||answeredDate>today()||!answerText))){setNotice("Enter valid dates, category and how the prayer was answered.",true);return;}
  const unspoken=f.elements.namedItem("unspoken").checked;
  const subjectName=unspoken?"Unspoken":String(f.elements.namedItem("subjectName").value).trim();
  const text=unspoken&&!suppliedText?"Unspoken prayer request.":suppliedText;
@@ -293,13 +302,13 @@ async function submitPrayer(e){
  try{
    if(activeEdit){
      await updateDoc(doc(db,"prayers",activeEdit),{
-       text,subjectName,visibility,status,updatedAt:serverTimestamp()
+       text,subjectName,visibility,status,category,beginDate,answeredDate:status==="answered"?answeredDate:"",answerText:status==="answered"?answerText:"",updatedAt:serverTimestamp()
      });
      resetEdit();
      setNotice(status==="active"?"Your prayer request was updated.":"Request removed from the active prayer list.");
    }else{
      await addDoc(collection(db,"prayers"),{
-       text,subjectName,visibility,status:"active",authorId:currentUser.uid,
+       text,subjectName,visibility,category,beginDate,answeredDate:"",answerText:"",status:"active",authorId:currentUser.uid,
        authorName:currentProfile.displayName,
        createdAt:serverTimestamp(),updatedAt:serverTimestamp()
      });
@@ -357,6 +366,9 @@ function edit(id){
  f.elements.namedItem("text").value=p.text;
  f.elements.namedItem("visibility").value=p.visibility;
  f.elements.namedItem("status").value=p.status;
+ f.elements.namedItem("category").value=categories.includes(p.category)?p.category:"Other";
+ f.elements.namedItem("beginDate").value=p.beginDate||(p.createdAt?.toDate?new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(p.createdAt.toDate()):"");
+ toggleAnswer();
  currentRoot.querySelector("#savePrayer").textContent="Save Changes";
  currentRoot.querySelector("#cancelPrayerEdit").hidden=false;
  currentRoot.querySelector("#prayerStatusSection").hidden=false;
@@ -397,6 +409,7 @@ export function mountPrayer(root,user,profile){
  }
  root.innerHTML=baseScreen();
  root.querySelector("#prayerForm").addEventListener("submit",submitPrayer);
+ root.querySelector("#requestStatus").addEventListener("change",toggleAnswer);
  root.querySelector("#prayerUnspoken").addEventListener("change",toggleUnspoken);
  root.addEventListener("click",handleClick);
  // An open page automatically unlocks prayer checks when the hour expires.
