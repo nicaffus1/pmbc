@@ -263,13 +263,12 @@ function accountPage() {
 }
 function connect() {
  const visit = '<a class="feature-link" href="#visitor"><div><strong>Plan Your Visit</strong><span>Welcome information for guests</span></div><b class="arrow">›</b></a>';
- if (!isApproved()) {
-   return `<h1>Connect</h1>${visit}<a class="feature-link" href="#account">${user ? "View membership status" : "Member sign in"}</a>`;
- }
- return `<h1>Connect</h1><p class="muted">Find ways to care for one another and get involved in church life.</p>
- <a class="feature-link" href="#help"><div><strong>Church Needs &amp; Help</strong><span>Share a need or offer practical help</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>
- ${visit}`;
+ const resources = '<a class="feature-link" href="#missions"><div><strong>Missions &amp; Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a><a class="feature-link" href="#studies"><div><strong>Bible Study &amp; Discipleship</strong><span>Scripture, studies and spiritual growth</span></div><b class="arrow">›</b></a>';
+ return `<h1>Connect</h1><p class="muted">Grow in faith, care for one another and get involved in church life.</p>
+ ${isApproved()?'<a class="feature-link" href="#help"><div><strong>Church Needs &amp; Help</strong><span>Share a need or offer practical help</span></div><b class="arrow">›</b></a><a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>':''}
+ ${resources}
+ ${visit}
+ ${!isApproved()?'<a class="feature-link" href="#account">'+(user?"View membership status":"Member sign in")+'</a>':''}`;
 }
 function more() {
  return `<h1>More</h1>
@@ -279,10 +278,7 @@ function more() {
   <p class="section-note" id="sharePmbcStatus" role="status" aria-live="polite"></p>
  </section>
  ${contactUs()}
- <details class="card more-resources"><summary>Study & Ministry Resources</summary>
- <a class="feature-link" href="#studies"><div><strong>Bible Studies</strong><span>Scripture and reflection questions</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#missions"><div><strong>Missions & Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#hymns"><div><strong>Digital Hymnal</strong><span>Hymn references and resources</span></div><b class="arrow">›</b></a></details>
+ <a class="feature-link" href="#hymns"><div><strong>Digital Hymnal</strong><span>Hymn references and resources</span></div><b class="arrow">›</b></a>
  ${isApproved()?'<a class="feature-link" href="#business"><div><strong>Business Meetings</strong><span>First Sunday of each month · Members only</span></div><b class="arrow">›</b></a>':''}
  ${givingCard()}
  ${isAdmin()?'<a class="feature-link admin-entry" href="#admin"><div><strong>Church Administration</strong><span>Manage church updates and private care</span></div><b class="arrow">›</b></a>':''}
@@ -347,7 +343,7 @@ function render(){
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {members:"more",visitor:"connect",help:"connect",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"more",missions:"more",hymns:"more",admin:"more",care:"more"}[section] || section;
+ const parentTab = {members:"more",visitor:"connect",help:"connect",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);
