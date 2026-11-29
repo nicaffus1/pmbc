@@ -728,7 +728,7 @@ service cloud.firestore {
     }
     function rosterPerson(uid, name) {
       return uid is string && name is string &&
-        ((uid == '' && name == '') ||
+        ((uid == '' && name.size() <= 80) ||
           (uid != '' && exists(userPath(uid)) &&
             get(userPath(uid)).data.status == 'approved' &&
             get(userPath(uid)).data.displayName == name));
