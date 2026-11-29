@@ -806,6 +806,7 @@ service cloud.firestore {
         && request.resource.data.name == get(userPath(request.auth.uid)).data.displayName
         && request.resource.data.status == 'pending'
         && requestId == request.resource.data.date + '_' + request.resource.data.role + '_' + request.auth.uid
+        && (!exists(regularRole(request.resource.data.role)) || get(regularRole(request.resource.data.role)).data.uid != request.auth.uid)
         && sundayVacant(request.resource.data.date, request.resource.data.role);
       allow delete: if approvedMember() && resource.data.uid == request.auth.uid
         && resource.data.status == 'pending';
