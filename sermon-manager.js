@@ -29,7 +29,7 @@ function videoCard(v,admin=false){
 function optionList(items,selected){
  return items.map(item=>'<option value="'+esc(item)+'" '+(selected===item?"selected":"")+'>'+esc(item)+'</option>').join("");
 }
-export async function renderSermonLibrary(node,latest,isAdmin,isCurrent=()=>true,archiveComplete=false){
+export async function renderSermonLibrary(node,latest,isAdmin,isCurrent=()=>true){
  const request=++sequence;
  let records=[],readError=false;
  try{const snap=await getDocs(collection(db,"sermonLibrary"));records=snap.docs.map(d=>({id:d.id,...d.data()})).filter(v=>videoID(v.id));}
@@ -43,12 +43,12 @@ export async function renderSermonLibrary(node,latest,isAdmin,isCurrent=()=>true
  const topics=()=>uniq(all.flatMap(v=>v.topics||[])).sort();
  const playlists=()=>uniq(all.flatMap(v=>v.playlists||[])).sort();
  node.innerHTML='<section class="sermon-featured"><h2>Latest Sermon</h2><div class="video-grid" id="sermon-latest"></div></section>'+
- '<section><h2>Explore Sermons</h2>'+(!archiveComplete?'<p class="section-note">Recent uploads and saved sermons are shown. The full automatic archive is not currently available.</p>':'')+'<div class="sermon-filters"><label>Search<input class="field" id="sermon-query" type="search" placeholder="Title, Bible passage, speaker"></label><label>Topic<select class="field" id="sermon-topic"></select></label><label>Playlist<select class="field" id="sermon-playlist"></select></label></div><p id="sermon-count" class="section-note"></p><div id="sermon-matches" class="video-grid"></div><div id="sermon-pages" class="meeting-nav"></div><p id="sermon-none" class="section-note" hidden>No sermons match your filters.</p></section>'+
+ '<section><h2>Explore Sermons</h2><div class="sermon-filters"><label>Search<input class="field" id="sermon-query" type="search" placeholder="Title, Bible passage, speaker"></label><label>Topic<select class="field" id="sermon-topic"></select></label><label>Playlist<select class="field" id="sermon-playlist"></select></label></div><p id="sermon-count" class="section-note"></p><div id="sermon-matches" class="video-grid"></div><div id="sermon-pages" class="meeting-nav"></div><p id="sermon-none" class="section-note" hidden>No sermons match your filters.</p></section>'+
  '<section class="sermon-playlists"><h2>Playlists</h2><div id="sermon-playlists"></div></section>'+
  (isAdmin?'<details class="sermon-manager" id="sermon-manager"><summary>Manage Sermons (Admin)</summary><p class="section-note">Tap Edit & tag sermon on any video, or add a missing video by URL. Separate topics and playlist names with commas.</p>'+
  '<label>Choose existing sermon<select class="field" id="sermon-choice"></select></label>'+
  '<form id="sermon-form" class="stack"><label>YouTube video link or ID<input class="field" name="video" required></label><label>Title<input class="field" name="title" required maxlength="160"></label><label>Speaker<input class="field" name="speaker" maxlength="80"></label><label>Scripture<input class="field" name="scripture" maxlength="120"></label><label>Topics (comma separated)<input class="field" name="topics" maxlength="400" placeholder="Faith, Prayer, Grace"></label><label>Playlists (comma separated)<input class="field" name="playlists" maxlength="400" placeholder="Romans, Sunday Mornings"></label><label>Description<textarea class="field" name="description" maxlength="1500" rows="3"></textarea></label><button class="button" type="submit">Save sermon</button><p id="sermon-status" class="section-note" role="status" aria-live="polite"></p></form></details>':"")+
- '<section class="sermon-archive"><h2>Full YouTube Archive</h2><p>Browse YouTube directly for any uploads not available in the app.</p><a class="video-more-link" href="'+CHANNEL+'/videos" target="_blank" rel="noopener noreferrer">Browse YouTube channel →</a></section>';
+ '<section class="sermon-archive"><h2>Full YouTube Archive</h2><p>Recent uploads and manually cataloged sermons appear here. Browse YouTube for older videos.</p><a class="video-more-link" href="'+CHANNEL+'/videos" target="_blank" rel="noopener noreferrer">Browse YouTube channel →</a></section>';
  const latestEl=node.querySelector("#sermon-latest");
  const matches=node.querySelector("#sermon-matches");
  const playlistSection=node.querySelector("#sermon-playlists");
