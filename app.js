@@ -51,6 +51,7 @@ applyTheme(savedTheme());
 const escapeHTML = (x) => String(x ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isApproved = () => profile?.status === "approved";
 const isAdmin = () => isApproved() && profile?.role === "admin";
+const canEditPage = page => isAdmin() || (isApproved() && Array.isArray(profile?.pagePermissions) && profile.pagePermissions.includes(page));
 const signedInMessage = () => !user ? "Sign in to view private member information." : "Your membership is pending administrator approval.";
 const info = (title, body) => `<article class="card"><strong class="itemtitle">${escapeHTML(title)}</strong><p>${escapeHTML(body)}</p></article>`;
 const badge = (text) => `<span class="pill">${escapeHTML(text)}</span>`;
@@ -180,7 +181,7 @@ function adminHub(){
  if(!isAdmin())return '<article class="card">Administrator access is required.</article>';
  return `<span class="eyebrow">Church administration</span><h1>Management Hub</h1>
  <p class="muted">Quick access to ministry administration. Each feature retains its own access controls.</p>
- <section class="admin-links"><a class="feature-link" href="#members"><strong>Members &amp; Groups</strong><span>Manage access and send messages</span></a>
+ <section class="admin-links"><a class="feature-link" href="#members"><strong>Members &amp; Groups</strong><span>Member directory, page permissions and messages</span></a>
  <a class="feature-link" href="#account"><div><strong>Member Approvals</strong><span>Approve new account requests</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#care"><div><strong>Care & Follow-Up</strong><span>Private leadership follow-up tasks</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#serve"><div><strong>Volunteer Scheduling</strong><span>Manage teams, positions and shifts</span></div><b class="arrow">›</b></a>
@@ -330,9 +331,9 @@ function render(){
  screen.innerHTML=views[section]();
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
- if(section==="videos") mountVideos(true,isAdmin());
- if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),isAdmin());
- if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,isAdmin(),isApproved());
+ if(section==="videos") mountVideos(true,canEditPage("sermons"));
+ if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),canEditPage("bulletin"));
+ if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,canEditPage(section),isApproved());
  if(section==="business") mountBusinessMeetings(screen.querySelector("#business-root"),user,profile);
  if(section==="help") mountHelpBoard(screen.querySelector("#help-root"),user,profile);
  if(section==="care") mountCareBoard(screen.querySelector("#care-root"),isAdmin());
