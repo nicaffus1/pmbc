@@ -14,7 +14,7 @@ service cloud.firestore {
     }
     function allowedPrayerFields(data) {
       return data.keys().hasOnly([
-          'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+          'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'category', 'beginDate', 'answeredDate', 'answerText'
         ])
         && data.keys().hasAll([
           'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
@@ -24,6 +24,11 @@ service cloud.firestore {
         && data.subjectName.size() >= 2 && data.subjectName.size() <= 80
         && data.visibility in ['members', 'leadership']
         && data.status in ['active', 'answered', 'removed']
+        && data.keys().hasAll(['category','beginDate','answeredDate','answerText'])
+        && data.category in ['Health & Healing','Family & Relationships','Spiritual Growth','Salvation','Provision & Work','Grief & Comfort','Church & Missions','Other']
+        && data.beginDate is string && data.beginDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.answeredDate is string && data.answerText is string && data.answerText.size() <= 2000
+        && ((data.status == 'answered' && data.answeredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && data.answeredDate >= data.beginDate && data.answerText.size() > 0) || (data.status != 'answered' && data.answeredDate == '' && data.answerText == ''))
         && data.authorId is string
         && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80;
     }
@@ -152,7 +157,7 @@ service cloud.firestore {
         && (resource.data.authorId == request.auth.uid || isAdmin())
         && allowedPrayerFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['text','subjectName','visibility','status','updatedAt'])
+          .hasOnly(['text','subjectName','visibility','status','updatedAt','category','beginDate','answeredDate','answerText'])
         && (isAdmin()
           || (resource.data.status != 'removed'
             && request.resource.data.status in ['active','answered']))
