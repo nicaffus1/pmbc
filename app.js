@@ -11,6 +11,7 @@ import { mountCareBoard, unmountCareBoard } from "./care-board.js";
 import { mountServe, unmountServe } from "./serve.js";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
 import { mountNotifications, unmountNotifications } from "./notifications.js?v=members1";
+import { mountPushPreferences } from "./push-client.js";
 import { mountVideos, unmountVideos } from "./videos.js";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js";
@@ -51,6 +52,7 @@ applyTheme(savedTheme());
 const escapeHTML = (x) => String(x ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isApproved = () => profile?.status === "approved";
 const isAdmin = () => isApproved() && profile?.role === "admin";
+const canEditPage = page => isAdmin() || (isApproved() && Array.isArray(profile?.pagePermissions) && profile.pagePermissions.includes(page));
 const signedInMessage = () => !user ? "Sign in to view private member information." : "Your membership is pending administrator approval.";
 const info = (title, body) => `<article class="card"><strong class="itemtitle">${escapeHTML(title)}</strong><p>${escapeHTML(body)}</p></article>`;
 const badge = (text) => `<span class="pill">${escapeHTML(text)}</span>`;
@@ -180,7 +182,7 @@ function adminHub(){
  if(!isAdmin())return '<article class="card">Administrator access is required.</article>';
  return `<span class="eyebrow">Church administration</span><h1>Management Hub</h1>
  <p class="muted">Quick access to ministry administration. Each feature retains its own access controls.</p>
- <section class="admin-links"><a class="feature-link" href="#members"><strong>Members &amp; Groups</strong><span>Manage access and send messages</span></a>
+ <section class="admin-links"><a class="feature-link" href="#members"><strong>Members &amp; Groups</strong><span>Member directory, page permissions and messages</span></a>
  <a class="feature-link" href="#account"><div><strong>Member Approvals</strong><span>Approve new account requests</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#care"><div><strong>Care & Follow-Up</strong><span>Private leadership follow-up tasks</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#serve"><div><strong>Volunteer Scheduling</strong><span>Manage teams, positions and shifts</span></div><b class="arrow">›</b></a>
@@ -256,6 +258,7 @@ function accountPage() {
  ${accountError ? `<p role="alert" class="error">${escapeHTML(accountError)}</p>` : ""}
  ${user ? (review && isAdmin()? adminView() : account()) : form()}
  ${appearanceCard()}
+ ${isApproved()?'<section class="card" id="account-push"><h2>Notifications</h2><label class="theme-toggle-row"><span><strong>Phone alerts</strong><small>Receive church push notifications on this device.</small></span><input type="checkbox" role="switch" disabled></label><p class="section-note" role="status">Checking this device…</p><p class="section-note">On iPhone, open PMBC from its Home Screen icon.</p></section>':""}
  </div>`;
 }
 function connect() {
@@ -330,12 +333,13 @@ function render(){
  screen.innerHTML=views[section]();
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
- if(section==="videos") mountVideos(true,isAdmin());
- if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),isAdmin());
- if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,isAdmin(),isApproved());
+ if(section==="videos") mountVideos(true,canEditPage("sermons"));
+ if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),canEditPage("bulletin"));
+ if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,canEditPage(section),isApproved());
  if(section==="business") mountBusinessMeetings(screen.querySelector("#business-root"),user,profile);
  if(section==="help") mountHelpBoard(screen.querySelector("#help-root"),user,profile);
  if(section==="care") mountCareBoard(screen.querySelector("#care-root"),isAdmin());
+ if(section==="account") mountPushPreferences(screen.querySelector("#account-push"),user,profile);
  if(section==="notifications") mountNotifications(screen.querySelector("#notifications-root"),user,profile);
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);

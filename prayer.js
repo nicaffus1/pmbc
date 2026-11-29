@@ -34,6 +34,7 @@ function cooldownRemaining(id){
 
 function canSeePrivate(){return currentUser && currentProfile?.status === "approved";}
 function isAdmin(){return canSeePrivate() && currentProfile.role === "admin";}
+function canModerate(p){return isAdmin()||(canSeePrivate()&&currentProfile.pagePermissions?.includes("prayer")&&p.visibility==="members");}
 function setNotice(message, error = false){
  const el = currentRoot?.querySelector("#prayerNotice");
  if(el){el.hidden = !message;el.className = error ? "error" : "notice";el.textContent = message;}
@@ -140,7 +141,7 @@ function drawList(){
  }
  const p=requestsById.get(selectedPrayerId);
  if(!p){details.innerHTML="";return;}
- const canEdit=p.authorId===currentUser.uid||isAdmin();
+ const canEdit=p.authorId===currentUser.uid||canModerate(p);
  const total=prayerTotals.get(selectedPrayerId);
  details.innerHTML=`<article class="card prayer-selected-detail">
    <div class="row"><h2>${esc(prayerName(p))}</h2>
@@ -246,6 +247,7 @@ function resetEdit(){
  const form=currentRoot?.querySelector("#prayerForm");
  if(!form)return;
  form.reset();
+ form.elements.namedItem("visibility").disabled=false;
  const subject=form.elements.namedItem("subjectName");
  subject.disabled=false;
  subject.required=true;
@@ -355,7 +357,7 @@ async function markPrayed(id){
 }
 function edit(id){
  const p=requestsById.get(id);
- if(!p||!(p.authorId===currentUser.uid||isAdmin()))return;
+ if(!p||!(p.authorId===currentUser.uid||canModerate(p)))return;
  activeEdit=id;
  const f=currentRoot.querySelector("#prayerForm");
  const name=p.subjectName||p.authorName||"Church Member";
@@ -365,6 +367,7 @@ function edit(id){
  toggleUnspoken();
  f.elements.namedItem("text").value=p.text;
  f.elements.namedItem("visibility").value=p.visibility;
+ f.elements.namedItem("visibility").disabled=p.authorId!==currentUser.uid&&!isAdmin();
  f.elements.namedItem("status").value=p.status;
  f.elements.namedItem("category").value=categories.includes(p.category)?p.category:"Other";
  f.elements.namedItem("beginDate").value=p.beginDate||(p.createdAt?.toDate?new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(p.createdAt.toDate()):"");
@@ -372,6 +375,7 @@ function edit(id){
  currentRoot.querySelector("#savePrayer").textContent="Save Changes";
  currentRoot.querySelector("#cancelPrayerEdit").hidden=false;
  currentRoot.querySelector("#prayerStatusSection").hidden=false;
+ f.elements.namedItem("status").querySelector('option[value="removed"]').disabled=!canModerate(p);
  currentRoot.querySelector("#prayerComposer").open=true;
  currentRoot.querySelector("#prayerComposer").scrollIntoView({behavior:"smooth",block:"start"});
 }

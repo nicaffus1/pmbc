@@ -214,20 +214,8 @@ export function mountNotifications(container,user,profile){
   '<div class="notification-filter" role="group" aria-label="Filter notifications">'+
   '<button type="button" class="selected" data-notification-filter="all" aria-pressed="true">All</button>'+
   '<button type="button" data-notification-filter="unread" aria-pressed="false">Unread</button></div></div>'+
-  '<div id="notification-items" aria-live="polite"><p class="muted">Loading notifications…</p></div></section>'+
-  '<details class="card notification-preferences"><summary>Phone notification settings</summary>'+
-  '<div class="notification-preferences-body"><p id="pushSetupStatus" class="section-note">Checking this device…</p>'+
-  '<button class="button outline" type="button" id="enablePush" disabled>Enable phone alerts on this device</button>'+
-  '<p class="section-note">On iPhone, open PMBC from its Home Screen icon to allow notifications.</p>'+
-  '<details class="notification-more-options"><summary>Advanced: device token</summary>'+
-  '<div id="pushTokenPanel" class="push-token-panel" hidden>'+
-  '<label for="pushDeviceToken">Private device registration token</label>'+
-  '<textarea class="field" id="pushDeviceToken" rows="3" readonly></textarea>'+
-  '<button class="button outline" type="button" id="copyPushToken">Copy device token</button></div>'+
-  '<p class="section-note">For troubleshooting only. Keep this token private.</p></details>'+
-  '</div></details>';
+  '<div id="notification-items" aria-live="polite"><p class="muted">Loading notifications…</p></div></section>';
  root.addEventListener("click",click);
- checkPushSupport();
  root.querySelector("#notificationForm")?.addEventListener("submit",submit);
  const token=seq;
  const jobs=admin?[["all",collection(db,"notifications")]]:
