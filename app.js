@@ -244,10 +244,21 @@ function account() {
  ${isAdmin()?'<button class="button" id="reviewBtn">Review Member Requests</button>':''}
  <button class="button outline" id="signOut">Sign Out</button></div>`;
 }
+function appearanceCard(){
+ return ` <section class="card appearance-card" aria-label="Appearance settings">
+  <h2>Appearance</h2>
+  <label class="theme-toggle-row" for="darkModeToggle">
+    <span><strong>Dark Mode</strong><small>Use a darker look for comfortable reading.</small></span>
+    <input id="darkModeToggle" type="checkbox" role="switch" aria-label="Dark Mode" ${savedTheme()==="dark"?"checked":""}>
+  </label>
+ </section>
+`;
+}
 function accountPage() {
  return `<div class="account-page">
  ${accountError ? `<p role="alert" class="error">${escapeHTML(accountError)}</p>` : ""}
  ${user ? (review && isAdmin()? adminView() : account()) : form()}
+ ${appearanceCard()}
  </div>`;
 }
 function connect() {
@@ -255,46 +266,26 @@ function connect() {
  if (!isApproved()) {
    return `<h1>Connect</h1>${visit}<a class="feature-link" href="#account">${user ? "View membership status" : "Member sign in"}</a>`;
  }
- return `<h1>Connect</h1><div id="help-root"></div>
+ return `<h1>Connect</h1><p class="muted">Find ways to care for one another and get involved in church life.</p>
+ <a class="feature-link" href="#help"><div><strong>Church Needs &amp; Help</strong><span>Share a need or offer practical help</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>
  ${visit}`;
 }
-async function showOpenNeed(target) {
- try {
-   const open = await getDocs(query(collection(db,"helpRequests"),where("status","==","open"),limit(1)));
-   if (!target.isConnected || open.empty) return;
-   const need = open.docs[0];
-   const link = document.createElement("a");
-   link.className = "feature-link";
-   link.href = "#help?need=" + encodeURIComponent(need.id);
-   link.textContent = "Open need · " + need.data().title;
-   target.append(link);
- } catch {
-   // The help board link remains available when the preview cannot load.
- }
-}
 function more() {
  return `<h1>More</h1>
- ${isApproved()?'<a class="feature-link" href="#business"><div><strong>Business Meetings</strong><span>First Sunday of each month · Members only</span></div><b class="arrow">›</b></a>':''}
- <details class="card more-resources"><summary>Study & Ministry Resources</summary>
- <a class="feature-link" href="#studies"><div><strong>Bible Studies</strong><span>Scripture and reflection questions</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#missions"><div><strong>Missions & Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#hymns"><div><strong>Digital Hymnal</strong><span>Hymn references and resources</span></div><b class="arrow">›</b></a></details>
- ${isAdmin()?'<a class="feature-link admin-entry" href="#admin"><div><strong>Church Administration</strong><span>Manage church updates and private care</span></div><b class="arrow">›</b></a>':''}
- <section class="card appearance-card" aria-label="Appearance settings">
-  <h2>Appearance</h2>
-  <label class="theme-toggle-row" for="darkModeToggle">
-    <span><strong>Dark Mode</strong><small>Use a darker look for comfortable reading.</small></span>
-    <input id="darkModeToggle" type="checkbox" role="switch" aria-label="Dark Mode" ${savedTheme()==="dark"?"checked":""}>
-  </label>
- </section>
  <section class="card share-pmbc-card" aria-label="Share the Providence app">
   <h2>Share Providence</h2><p>Invite someone to stay connected with our church.</p>
   <button type="button" class="button share-pmbc-button" id="sharePmbcApp">Share Church App ↗</button>
   <p class="section-note" id="sharePmbcStatus" role="status" aria-live="polite"></p>
  </section>
- ${givingCard()}
  ${contactUs()}
+ <details class="card more-resources"><summary>Study & Ministry Resources</summary>
+ <a class="feature-link" href="#studies"><div><strong>Bible Studies</strong><span>Scripture and reflection questions</span></div><b class="arrow">›</b></a>
+ <a class="feature-link" href="#missions"><div><strong>Missions & Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a>
+ <a class="feature-link" href="#hymns"><div><strong>Digital Hymnal</strong><span>Hymn references and resources</span></div><b class="arrow">›</b></a></details>
+ ${isApproved()?'<a class="feature-link" href="#business"><div><strong>Business Meetings</strong><span>First Sunday of each month · Members only</span></div><b class="arrow">›</b></a>':''}
+ ${givingCard()}
+ ${isAdmin()?'<a class="feature-link admin-entry" href="#admin"><div><strong>Church Administration</strong><span>Manage church updates and private care</span></div><b class="arrow">›</b></a>':''}
  ${churchInfo()}`;
 }
 async function sharePmbcApp(){
@@ -345,7 +336,6 @@ function render(){
  unmountFacebookPosts();
  screen.innerHTML=views[section]();
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
- if(section==="connect" && isApproved()) mountHelpBoard(screen.querySelector("#help-root"),user,profile);
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts();mountVideos(false); }
  if(section==="videos") mountVideos(true,isAdmin());
  if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),isAdmin());
