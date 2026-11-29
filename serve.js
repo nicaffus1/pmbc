@@ -1,3 +1,5 @@
+import { mountSundayRoster } from "./sunday-roster.js";
+let stopSundayRoster=()=>{};
 // PMBC Serve — ministry positions and member opt-in, backed by Firestore.
 import { db } from "./firebase.js";
 import {
@@ -719,6 +721,7 @@ function onSubmit(event){
  if(event.target.matches("[data-edit-shift-form]"))editShift(event);
 }
 export function unmountServe(){
+ stopSundayRoster();stopSundayRoster=()=>{};
  sequence++;
  for(const unsub of stops){try{unsub();}catch{}}
  for(const unsub of rosterSubscriptions.values()){try{unsub();}catch{}}
@@ -740,11 +743,13 @@ export function mountServe(container,user,userProfile){
  }
  root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
  <p class="muted serve-intro">Find a place to help, choose a role, and reserve your spot.</p>
+ <div id="sundayRoster"></div>
  <div id="serveMessage" hidden></div>
  <div class="serve-heading"><h2>Church Ministries</h2><span>Volunteer opportunities</span></div>
  <label class="ministry-picker-label" for="ministryPicker">Select a Ministry</label>
  <select id="ministryPicker" class="field" aria-label="Select a Ministry"></select>
  <div id="ministriesList" aria-live="polite"><p class="muted">Loading ministries…</p></div>`;
+ stopSundayRoster=mountSundayRoster(root.querySelector("#sundayRoster"),account,profile);
  root.addEventListener("submit",onSubmit);
  root.addEventListener("click",onClick);
  root.addEventListener("change",onChange);
