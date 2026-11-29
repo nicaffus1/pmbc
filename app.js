@@ -5,7 +5,7 @@ import { mountPrayer, unmountPrayer } from "./prayer.js";
 import { mountBulletin, unmountBulletin } from "./bulletin.js";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
 import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js";
-import { mountDirectory, unmountDirectory } from "./member-directory.js";
+import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
 import { mountServe, unmountServe } from "./serve.js";
@@ -176,7 +176,7 @@ function missions(){return '<div id="resource-root"></div>';}
 function studies(){return '<div id="resource-root"></div>';}
 function groups(){return '<div id="resource-root"></div>';}
 function hymns(){return '<div id="resource-root"></div>';}
-function directory(){return '<div id="directory-root"></div>';}
+function business(){return '<div id="business-root"></div>';}
 function help(){return '<div id="help-root"></div>';}
 function care(){return '<div id="care-root"></div>';}
 function adminHub(){
@@ -255,10 +255,8 @@ function connect() {
  if (!isApproved()) {
    return `<h1>Connect</h1>${visit}<a class="feature-link" href="#account">${user ? "View membership status" : "Member sign in"}</a>`;
  }
- return `<h1>Connect</h1><div id="connect-need"></div>
- <a class="feature-link" href="#help"><div><strong>Church Needs & Help</strong><span>Find ways to serve one another</span></div><b class="arrow">›</b></a>
+ return `<h1>Connect</h1><div id="help-root"></div>
  <a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#directory"><div><strong>Member Directory</strong><span>Opt-in contacts for approved members</span></div><b class="arrow">›</b></a>
  ${visit}`;
 }
 async function showOpenNeed(target) {
@@ -277,6 +275,7 @@ async function showOpenNeed(target) {
 }
 function more() {
  return `<h1>More</h1>
+ ${isApproved()?'<a class="feature-link" href="#business"><div><strong>Business Meetings</strong><span>First Sunday of each month · Members only</span></div><b class="arrow">›</b></a>':''}
  <details class="card more-resources"><summary>Study & Ministry Resources</summary>
  <a class="feature-link" href="#studies"><div><strong>Bible Studies</strong><span>Scripture and reflection questions</span></div><b class="arrow">›</b></a>
  <a class="feature-link" href="#missions"><div><strong>Missions & Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a>
@@ -325,7 +324,7 @@ function adminView() {
  <button class="button outline" id="backToAccount">Back to Account</button>
  ${list || '<p class="muted">No pending membership requests.</p>'}`;
 }
-const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, directory, help, care, admin:adminHub, answered, account:accountPage};
+const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, business, help, care, admin:adminHub, answered, account:accountPage};
 function navigate(next) {
  const route = next.split("?")[0];
  section = Object.hasOwn(views,route)?route:"home";render();
@@ -335,7 +334,7 @@ function render(){
  unmountBulletin();
  unmountResourceHub();
  unmountAnsweredPrayers();
- unmountDirectory();
+ unmountBusinessMeetings();
  unmountHelpBoard();
  unmountCareBoard();
  unmountServe();
@@ -346,19 +345,19 @@ function render(){
  unmountFacebookPosts();
  screen.innerHTML=views[section]();
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
- if(section==="connect" && isApproved()) showOpenNeed(screen.querySelector("#connect-need"));
+ if(section==="connect" && isApproved()) mountHelpBoard(screen.querySelector("#help-root"),user,profile);
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts();mountVideos(false); }
  if(section==="videos") mountVideos(true,isAdmin());
  if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),isAdmin());
  if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,isAdmin(),isApproved());
- if(section==="directory") mountDirectory(screen.querySelector("#directory-root"),user,profile);
+ if(section==="business") mountBusinessMeetings(screen.querySelector("#business-root"),user,profile);
  if(section==="help") mountHelpBoard(screen.querySelector("#help-root"),user,profile);
  if(section==="care") mountCareBoard(screen.querySelector("#care-root"),isAdmin());
  if(section==="notifications") mountNotifications(screen.querySelector("#notifications-root"),user,profile);
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {members:"more",visitor:"connect",help:"connect",groups:"connect",directory:"connect",answered:"prayer",bulletin:"home",studies:"more",missions:"more",hymns:"more",admin:"more",care:"more"}[section] || section;
+ const parentTab = {members:"more",visitor:"connect",help:"connect",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"more",missions:"more",hymns:"more",admin:"more",care:"more"}[section] || section;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);

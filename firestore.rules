@@ -849,6 +849,19 @@ service cloud.firestore {
             && getAfter(sundayWeekPath(resource.data.date, resource.data.role)).data.substituteUid == resource.data.uid));
     }
 
+    match /businessMeetings/{month} {
+      allow read: if approvedMember();
+      allow create, update: if isAdmin()
+        && month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.keys().hasOnly(['benevolence','oldBusiness','newBusiness','updatedAt'])
+        && request.resource.data.keys().hasAll(['benevolence','oldBusiness','newBusiness','updatedAt'])
+        && request.resource.data.benevolence is string && request.resource.data.benevolence.size() <= 12000
+        && request.resource.data.oldBusiness is string && request.resource.data.oldBusiness.size() <= 12000
+        && request.resource.data.newBusiness is string && request.resource.data.newBusiness.size() <= 12000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
