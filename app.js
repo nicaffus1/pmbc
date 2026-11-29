@@ -2,7 +2,7 @@ import { membersPage, mountMembers } from "./member-admin.js";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { mountPrayer, unmountPrayer } from "./prayer.js";
-import { mountBulletin, unmountBulletin } from "./bulletin.js?v=91";
+import { mountBulletin, unmountBulletin } from "./bulletin.js?v=92";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
 import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js";
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
