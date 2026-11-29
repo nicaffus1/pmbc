@@ -34,10 +34,10 @@ function parseOrder(order){
 function worshipDisplay(order){
  if(!order)return "";
  const {values,legacy}=parseOrder(order);
- if(legacy)return item("Order of Service",order);
- return '<section class="bulletin-part"><h2>Order of Service</h2><div class="worship-display">'+worshipFields.map(([key,label])=>{
+ if(legacy)return item("Order of Service",order,"bulletin-order");
+ return '<section class="bulletin-part bulletin-order"><h3 class="bulletin-section-title">Order of Service</h3><div class="worship-display">'+worshipFields.map(([key,label])=>{
   const value=key==="songs"?values.songs:values[key];
-  return '<div class="worship-display-row"><strong>'+escapeHTML(label)+'</strong>'+(key==="songs"?(value.length?'<ul>'+value.map(song=>'<li>'+escapeHTML(song)+'</li>').join("")+'</ul>':""):(value?'<span>'+escapeHTML(value)+'</span>':""))+'</div>';
+  return '<div class="worship-display-row"><h4 class="worship-item-title">'+escapeHTML(label)+'</h4>'+(key==="songs"?(value.length?'<ul>'+value.map(song=>'<li>'+escapeHTML(song)+'</li>').join("")+'</ul>':""):(value?'<span>'+escapeHTML(value)+'</span>':""))+'</div>';
  }).join("")+'</div></section>';
 }
 const input=(key,placeholder,value="")=>'<input class="field" name="worship_'+key+'" maxlength="160" placeholder="'+escapeHTML(placeholder)+'" value="'+escapeHTML(value)+'">';
@@ -64,13 +64,13 @@ function readRecord(form){
 const fields=["date","theme","scripture","order","announcements","notes"];
 let stop=null,root=null,admin=false,latest=null,saving=false,dirty=false,session=0;
 const upcoming=()=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const d=new Date(p+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return d.toISOString().slice(0,10);};
-const item=(label,value)=>value?'<section class="bulletin-part"><h2>'+label+'</h2><div class="bulletin-lines">'+escapeHTML(value).replace(/\n/g,"<br>")+'</div></section>':"";
+const item=(label,value,extra="")=>value?'<section class="bulletin-part '+extra+'"><h3 class="bulletin-section-title">'+label+'</h3><div class="bulletin-lines">'+escapeHTML(value).replace(/\n/g,"<br>")+'</div></section>':"";
 function draw(){
  if(!root)return;
  const data=latest;
  root.innerHTML='<div class="bulletin-head"><span class="eyebrow">Worship together</span><h1>Sunday Bulletin</h1><p class="muted">The weekly order of worship, Scripture, and church announcements.</p></div>'+
  (!data||(!data.published&&!admin)?'<article class="card"><p>The bulletin has not been published yet. Check back before the next service.</p></article>':
- '<article class="card bulletin-paper" id="printBulletin"><h1 class="bulletin-print-title">Providence Missionary Baptist Church</h1><p class="eyebrow">'+escapeHTML(data.date||"Sunday Worship")+'</p>'+
+ '<article class="card bulletin-paper" id="printBulletin"><p class="bulletin-print-title">Providence Missionary Baptist Church</p><p class="eyebrow">'+escapeHTML(data.date||"Sunday Worship")+'</p>'+
  '<h2 class="bulletin-theme">'+escapeHTML(data.theme||"Worship Service")+'</h2>'+
  item("Scripture Reading",data.scripture)+worshipDisplay(data.order)+
  item("Announcements",data.announcements)+item("Sermon Notes",data.notes)+'</article>')+
