@@ -69,7 +69,7 @@ async function optionalDoc(access,path){
 const rosterRoles={"adult":"Adult Sunday School","young-adult":"Young Adult Sunday School","teen":"Teen Sunday School","primary":"Primary Sunday School","tiny-tots":"Tiny Tots Sunday School","superintendent":"Devotion / Superintendent","piano":"Piano Player","song":"Song Leader","sound":"Sound Tech","special":"Special Music","scripture":"Closing Scripture"};
 async function rosterNotice(access,uid,profile,input){
  const {event,date,role,requester}=input;
- if(!Object.hasOwn(rosterRoles,role)||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","broadcast"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
+ if(!Object.hasOwn(rosterRoles,role)||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","absence","broadcast"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
  const admin=field(profile,"role")==="admin";
  const [regular,week]=await Promise.all([optionalDoc(access,"sundayRoles/"+role),optionalDoc(access,"sundayWeeks/"+date+"/roles/"+role)]);
  const vacant=!field(week,"substituteUid")&&(!field(regular,"uid")||field(week,"unavailable")===true);
@@ -84,10 +84,12 @@ async function rosterNotice(access,uid,profile,input){
   if(event==="request"){audience="admins";title="New serving request";body=String(field(req,"name"))+" requested "+label+" for "+when+".";}
   else{recipients=[target];title="Serving request approved";body="You are approved to serve as "+label+" on "+when+".";}
  }else{
-  if(!vacant||(!admin&&(event!=="vacancy"||field(regular,"uid")!==uid||field(week,"unavailable")!==true)))throw Object.assign(Error("Only a current vacancy may be announced."),{status:403});
+  if(event==="absence"){if(!field(regular,"uid")||field(week,"unavailable")!==true||(!admin&&field(regular,"uid")!==uid))throw Object.assign(Error("Only the assigned member or an administrator can report an absence."),{status:403});}
+  else if(!vacant||(!admin&&(event!=="vacancy"||field(regular,"uid")!==uid||field(week,"unavailable")!==true)))throw Object.assign(Error("Only a current vacancy may be announced."),{status:403});
   title="Sunday position open";body=label+" needs a volunteer on "+when+". Open Serve to request the role.";
+  if(event==="absence"){title="Sunday service absence";body=String(field(regular,"name")||"The regular member")+" is unavailable for "+label+" on "+when+"."+(vacant?" A substitute is needed.":" A substitute is already assigned.");}
   if(event==="broadcast"){audience="members";version=input.broadcastId;if(typeof version!=="string"||!/^[-a-zA-Z0-9]{10,80}$/.test(version))throw Object.assign(Error("Invalid broadcast."),{status:400});}
-  else{const backups=await optionalDoc(access,"sundayBackups/"+role);recipients=(backups?.fields?.uids?.arrayValue?.values||[]).map(v=>v.stringValue).filter(v=>typeof v==="string"&&v!==uid);version=(week?.updateTime||"none")+"-"+(regular?.updateTime||"none");if(!recipients.length)return null;}
+  else{const backups=await optionalDoc(access,"sundayBackups/"+role);const admins=await queryDocs(access,{from:[{collectionId:"users"}],where:{fieldFilter:{field:{fieldPath:"role"},op:"EQUAL",value:{stringValue:"admin"}}},limit:500});recipients=[...new Set([...(backups?.fields?.uids?.arrayValue?.values||[]).map(v=>v.stringValue),...admins.filter(a=>field(a,"status")==="approved").map(a=>a.name.split("/").at(-1))].filter(v=>typeof v==="string"&&(v!==uid||admins.some(a=>a.name.endsWith("/"+v)&&field(a,"status")==="approved"))))];version=(week?.updateTime||"none")+"-"+(regular?.updateTime||"none");if(!recipients.length)return null;}
  }
  const raw=event+"|"+date+"|"+role+"|"+(event==="request"?uid:event==="approval"?requester:"")+"|"+version;
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
