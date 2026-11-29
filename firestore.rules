@@ -173,9 +173,9 @@ service cloud.firestore {
         // An ordinary member can see only their own acknowledgement, not totals.
         allow get: if approvedMember()
           && request.auth.uid == memberId && canReadPrayer(parentPrayer());
-        // Only request authors and admins can read all acknowledgements and sum counts.
+        // Only administrators reviewing other members' requests may read acknowledgements in aggregate.
         allow list: if approvedMember()
-          && (isAdmin() || parentPrayer().authorId == request.auth.uid)
+          && isAdmin() && parentPrayer().authorId != request.auth.uid
           && canReadPrayer(parentPrayer());
         allow create: if approvedMember()
           && request.auth.uid == memberId
