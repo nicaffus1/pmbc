@@ -726,9 +726,22 @@ service cloud.firestore {
     function sundayRole(id) {
       return id in ['adult','young-adult','teen','primary','tiny-tots','superintendent','piano','song','sound','special','scripture'];
     }
+    match /rosterMembers/{memberId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80;
+    }
+    function rosterEntryPath(uid) {
+      let memberId = uid.split(':')[1];
+      return /databases/$(database)/documents/rosterMembers/$(memberId);
+    }
     function rosterPerson(uid, name) {
       return uid is string && name is string &&
         ((uid == '' && name == '') ||
+          (uid.matches('^roster:[A-Za-z0-9]+$') && exists(rosterEntryPath(uid)) && get(rosterEntryPath(uid)).data.name == name) ||
           (uid != '' && exists(userPath(uid)) &&
             get(userPath(uid)).data.status == 'approved' &&
             get(userPath(uid)).data.displayName == name));
@@ -752,6 +765,7 @@ service cloud.firestore {
       }
       function ownRole() {
         return approvedMember() && exists(regularRole(id))
+          && !get(regularRole(id)).data.uid.matches('^roster:.*')
           && get(regularRole(id)).data.uid == request.auth.uid;
       }
       allow read: if approvedMember();

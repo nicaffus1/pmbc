@@ -13,10 +13,11 @@ export async function mountMembers(root) {
  const form = root.querySelector("#compose-member");
  const name = root.querySelector("#group-name");
  let members, groups;
+ const rosterList=root.querySelector("#all-roster-members"), rosterName=root.querySelector("#new-roster-name");
  async function refresh() {
-  const [people, lists] = await Promise.all([
+  const [people, lists, manual] = await Promise.all([
    getDocs(query(collection(db,"users"),where("status","==","approved"))),
-   getDocs(collection(db,"contactGroups"))
+   getDocs(collection(db,"contactGroups")), getDocs(collection(db,"rosterMembers"))
   ]);
   members = new Map(people.docs.map(d=>[d.id,d.data()]).sort((a,b)=>(a[1].displayName||"").localeCompare(b[1].displayName||"")));
   groups = new Map(lists.docs.map(d=>[d.id,d.data()]).sort((a,b)=>a[1].name.localeCompare(b[1].name)));
@@ -32,6 +33,10 @@ export async function mountMembers(root) {
   }
   for(const [id,g] of groups) group.add(option(id,g.name));
   root.querySelector("#roster-count").textContent=members.size+" approved members";
+  rosterList.replaceChildren();
+  const entries=[...members].map(([id,p])=>({name:p.displayName||p.email||id,detail:p.email||"Registered account"})).concat(manual.docs.map(d=>({name:d.data().name,detail:"No app account"}))).sort((a,b)=>a.name.localeCompare(b.name));
+  for(const p of entries){const row=document.createElement("p"), label=document.createElement("strong"), detail=document.createElement("small");label.textContent=p.name;detail.textContent=p.detail;row.append(label,document.createElement("br"),detail);rosterList.append(row);}
+  root.querySelector("#all-roster-count").textContent=entries.length+" scheduling members";
   group.onchange();
  }
  group.onchange=()=>{
@@ -46,6 +51,15 @@ export async function mountMembers(root) {
   try{await action();}catch(e){feedback.textContent=e.message||"Could not complete this action.";}
   finally{controls.disabled=false;}
  }
+ root.querySelector("#add-roster-member").onclick=()=>run(async()=>{
+  const name=rosterName.value.trim();
+  if(!name||name.length>80)throw Error("Enter a name (up to 80 characters).");
+  const existing=await getDocs(collection(db,"rosterMembers"));
+  const normalized=name.toLowerCase();
+  if(existing.docs.some(d=>d.data().name.toLowerCase()===normalized)||[...members.values()].some(p=>(p.displayName||"").trim().toLowerCase()===normalized))throw Error("A member with that name already exists.");
+  await addDoc(collection(db,"rosterMembers"),{name});
+  rosterName.value="";await refresh();feedback.textContent="Scheduling member added.";
+ });
  root.querySelector("#save-group").onclick=()=>run(async()=>{
   const memberIds=Array.from(picker.querySelectorAll("input:checked"),box=>box.value);
   if(!name.value.trim()||!memberIds.length)throw Error("Enter a group name and select at least one member.");
@@ -95,6 +109,7 @@ export function membersPage(){
  return `<h1>Members &amp; Groups</h1><div id="members-admin"><p role="status" aria-live="polite"></p><fieldset disabled>
  <section class="card"><h2>Members</h2><p id="roster-count"></p><label>Approved members<select class="field" id="member-choice"></select></label>
  <button class="button outline" id="remove-member">Remove member access</button></section>
+ <section class="card"><h2>Scheduling Members</h2><p class="muted">Registered members and members without an app account. All can be assigned to Sunday positions; only registered members can receive app messages.</p><p id="all-roster-count"></p><label>Add a member without email<input class="field" id="new-roster-name" maxlength="80" placeholder="Full name"></label><button type="button" class="button" id="add-roster-member">Add member</button><details><summary>View all scheduling members</summary><div id="all-roster-members"></div></details></section>
  <section class="card"><h2>Groups</h2><label>Saved group<select class="field" id="group-choice"></select></label>
  <details><summary>Create or edit a group</summary><label>Group name<input class="field" id="group-name" maxlength="80"></label><div id="group-members"></div><button class="button" id="save-group">Save group</button></details></section>
  <form class="card" id="compose-member"><h2>Send a message</h2><label>Send to<select class="field" name="target"><option value="member">Selected member</option><option value="group">Selected saved group</option></select></label>
