@@ -168,7 +168,7 @@ function extractChannelId(page){
 }
 function parseVideos(xml){
  const entries=xml.match(/<entry>[\s\S]*?<\/entry>/g)||[];
- return entries.slice(0,10).map(entry=>{
+ return entries.map(entry=>{
   const id=entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1]||"";
   const title=entry.match(/<title>([\s\S]*?)<\/title>/)?.[1]||"";
   const published=entry.match(/<published>([^<]+)<\/published>/)?.[1]||"";
@@ -189,13 +189,40 @@ async function loadVideos(){
  if(!videos.length)throw Error("The channel feed has no public videos");
  return {videos,channel:CHANNEL_URL,updatedAt:new Date().toISOString()};
 }
-async function videosResponse(request,origin){
- const key=new Request("https://pmbc-video-cache.invalid/latest",{method:"GET"});
+// Public upload archive via official YouTube API; key remains server-side.
+async function loadFullVideos(env){
+ const get=async(path,params)=>{
+  const url=new URL("https://www.googleapis.com/youtube/v3/"+path);
+  for(const [k,v] of Object.entries({...params,key:env.YOUTUBE_API_KEY}))url.searchParams.set(k,String(v));
+  const response=await fetch(url,{signal:AbortSignal.timeout(12000)});
+  if(!response.ok)throw Error("YouTube API unavailable");
+  return response.json();
+ };
+ const channel=await get("channels",{part:"contentDetails",forHandle:"providencembc4487"});
+ const playlistId=channel.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+ if(!playlistId)throw Error("Uploads playlist unavailable");
+ const byId=new Map();let pageToken="",pages=0;
+ do{
+  const result=await get("playlistItems",{part:"snippet,contentDetails,status",playlistId,maxResults:50,...(pageToken?{pageToken}:{})});
+  if(!Array.isArray(result.items))throw Error("Invalid uploads response");
+  for(const item of result.items){
+   const id=item.contentDetails?.videoId||item.snippet?.resourceId?.videoId,title=item.snippet?.title;
+   if(!YOUTUBE_VIDEO.test(id||"")||!title||item.status?.privacyStatus!=="public")continue;
+   byId.set(id,{id,title,published:item.contentDetails?.videoPublishedAt||item.snippet?.publishedAt||"",url:"https://www.youtube.com/watch?v="+id,thumbnail:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg"});
+  }
+  pageToken=result.nextPageToken||"";pages++;
+ }while(pageToken&&pages<40);
+ return {videos:[...byId.values()],channel:CHANNEL_URL,archiveComplete:!pageToken,source:"youtube-api",updatedAt:new Date().toISOString()};
+}
+async function videosResponse(request,origin,env){
+ const key=new Request("https://pmbc-video-cache.invalid/v2/"+(env.YOUTUBE_API_KEY?"archive":"recent"),{method:"GET"});
  const cache=caches.default;
  const cached=await cache.match(key);
  if(cached)return cors(cached,origin);
  try{
-  const payload=await loadVideos();
+  let payload;
+  if(env.YOUTUBE_API_KEY){try{payload=await loadFullVideos(env);}catch{payload={...await loadVideos(),archiveComplete:false,source:"recent-fallback"};}}
+  else payload={...await loadVideos(),archiveComplete:false,source:"recent-feed"};
   const response=new Response(JSON.stringify(payload),{
    headers:{"content-type":"application/json; charset=utf-8",
     "cache-control":"public, max-age=900","X-Content-Type-Options":"nosniff"}
@@ -285,7 +312,7 @@ export default{
   }
   if(origin!==ORIGIN)return cors(fail(403,"This service accepts requests only from PMBC."),origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/videos")
-   return videosResponse(request,origin);
+   return videosResponse(request,origin,env);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
   if(request.method!=="POST"||!["/send","/roster-alert"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
