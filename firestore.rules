@@ -12,6 +12,9 @@ service cloud.firestore {
       return approvedMember()
         && get(userPath(request.auth.uid)).data.role == 'admin';
     }
+    function canEditPage(page) {
+      return isAdmin() || (approvedMember() && page in get(userPath(request.auth.uid)).data.get('pagePermissions', []));
+    }
     function allowedPrayerFields(data) {
       return data.keys().hasOnly([
           'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'category', 'beginDate', 'answeredDate', 'answerText'
@@ -56,7 +59,7 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.createdAt == request.time;
 
-      allow update: if isAdmin() && (request.resource.data.status != 'removed' ||
+      allow update: if isAdmin() && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pagePermissions']) || (request.resource.data.pagePermissions is list && request.resource.data.pagePermissions.size() <= 7 && request.resource.data.pagePermissions.hasOnly(['prayer','missions','studies','bulletin','sermons','groups','hymns']) && resource.data.status == 'approved' && request.resource.data.status == 'approved' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagePermissions']))) && (request.resource.data.status != 'removed' ||
         (resource.data.status == 'approved' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
       allow delete: if false;
     }
@@ -154,11 +157,11 @@ service cloud.firestore {
       // Original author may edit the text, audience, and answered status.
       // Administrators can moderate requests, but cannot replace the author.
       allow update: if approvedMember()
-        && (resource.data.authorId == request.auth.uid || isAdmin())
+        && (resource.data.authorId == request.auth.uid || isAdmin() || (canEditPage('prayer') && resource.data.visibility == 'members' && request.resource.data.visibility == 'members' && resource.data.status != 'removed'))
         && allowedPrayerFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['text','subjectName','visibility','status','updatedAt','category','beginDate','answeredDate','answerText'])
-        && (isAdmin()
+        && (isAdmin() || (canEditPage('prayer') && resource.data.visibility == 'members' && request.resource.data.visibility == 'members')
           || (resource.data.status != 'removed'
             && request.resource.data.status in ['active','answered']))
         && request.resource.data.updatedAt == request.time;
@@ -526,7 +529,7 @@ service cloud.firestore {
           && data.updatedAt == request.time;
       }
       allow get, list: if true;
-      allow create, update: if isAdmin() && validSermon(request.resource.data);
+      allow create, update: if canEditPage('sermons') && validSermon(request.resource.data);
       allow delete: if false;
     }
 
@@ -544,8 +547,8 @@ service cloud.firestore {
           && data.notes is string && data.notes.size() <= 2500
           && data.published is bool && data.updatedAt == request.time;
       }
-      allow get, list: if isAdmin() || resource.data.published == true;
-      allow create, update: if isAdmin() && validBulletin(request.resource.data);
+      allow get, list: if canEditPage('bulletin') || resource.data.published == true;
+      allow create, update: if canEditPage('bulletin') && validBulletin(request.resource.data);
       allow delete: if false;
     }
 
@@ -563,10 +566,10 @@ service cloud.firestore {
           && data.published is bool
           && data.createdAt is timestamp && data.updatedAt == request.time;
       }
-      allow get, list: if isAdmin() || resource.data.published == true;
-      allow create: if isAdmin() && validMission(request.resource.data)
+      allow get, list: if canEditPage('missions') || resource.data.published == true;
+      allow create: if canEditPage('missions') && validMission(request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin() && validMission(request.resource.data)
+      allow update: if canEditPage('missions') && validMission(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
     }
@@ -584,10 +587,10 @@ service cloud.firestore {
           && data.published is bool
           && data.createdAt is timestamp && data.updatedAt == request.time;
       }
-      allow get, list: if isAdmin() || resource.data.published == true;
-      allow create: if isAdmin() && validStudy(request.resource.data)
+      allow get, list: if canEditPage('studies') || resource.data.published == true;
+      allow create: if canEditPage('studies') && validStudy(request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin() && validStudy(request.resource.data)
+      allow update: if canEditPage('studies') && validStudy(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
     }
@@ -674,10 +677,10 @@ service cloud.firestore {
           && data.published is bool && data.createdAt is timestamp
           && data.updatedAt == request.time;
       }
-      allow get, list: if isAdmin() || (approvedMember() && resource.data.published == true);
-      allow create: if isAdmin() && validEntry(request.resource.data)
+      allow get, list: if canEditPage('groups') || (approvedMember() && resource.data.published == true);
+      allow create: if canEditPage('groups') && validEntry(request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin() && validEntry(request.resource.data)
+      allow update: if canEditPage('groups') && validEntry(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
     }
@@ -695,10 +698,10 @@ service cloud.firestore {
           && data.published is bool && data.createdAt is timestamp
           && data.updatedAt == request.time;
       }
-      allow get, list: if isAdmin() || (true && resource.data.published == true);
-      allow create: if isAdmin() && validEntry(request.resource.data)
+      allow get, list: if canEditPage('hymns') || (true && resource.data.published == true);
+      allow create: if canEditPage('hymns') && validEntry(request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin() && validEntry(request.resource.data)
+      allow update: if canEditPage('hymns') && validEntry(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
     }
