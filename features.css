@@ -63,27 +63,24 @@
 /* Published worship order, shared by the screen and print view. */
 .worship-display{display:grid;gap:12px}.worship-display-row{display:grid;gap:4px;line-height:1.45;break-inside:avoid}.worship-display-row>strong{font-size:.95rem}.worship-display-row>span,.worship-display-row>ul{font-size:.9rem;margin:0;padding-left:12px;overflow-wrap:anywhere}.worship-display-row>ul{padding-left:28px}.worship-display-row li{margin:3px 0}.dark-mode .worship-display-row>span,.dark-mode .worship-display-row>ul{color:#bfd0df}@media print{.worship-display{gap:6pt}.worship-display-row>strong,.worship-display-row>span,.worship-display-row>ul{font-size:11pt}}
 
-/* Sunday bulletin: distinct section titles, worship labels and supporting text. */
+/* Sunday bulletin — one typeface, two sizes, consistent section rhythm. */
+.bulletin-paper,.bulletin-print-only{--bulletin-ink:#19374d;font-family:inherit;color:var(--bulletin-ink);font-size:15px;line-height:1.55}
 .bulletin-paper{padding:20px}
-.bulletin-paper .bulletin-print-title{font-size:12px;line-height:1.5;font-weight:750;letter-spacing:.045em;text-align:left;margin:0 0 12px;color:#426278}
-.bulletin-paper>.eyebrow{margin:0 0 5px}
-.bulletin-paper>.bulletin-theme{font-size:clamp(24px,6vw,30px);font-weight:750;line-height:1.2;letter-spacing:-.025em;margin:0 0 22px;overflow-wrap:anywhere}
-.bulletin-paper .bulletin-part{padding:17px 0}
-.bulletin-part>.bulletin-section-title{font-size:18px;line-height:1.3;font-weight:800;letter-spacing:-.015em;margin:0 0 12px;color:#0a2f57}
-.bulletin-order>.bulletin-section-title{font-size:21px;letter-spacing:-.02em;background:#e9f3f6;border-left:3px solid #168a94;border-radius:0 8px 8px 0;padding:12px 11px;margin:0 0 18px}
-.bulletin-order .worship-display{gap:13px;padding:0 3px}
-.bulletin-order .worship-display-row{gap:3px}
-.bulletin-order .worship-item-title{font-size:14px;line-height:1.45;font-weight:650;color:#294b63;margin:0}
-.bulletin-order .worship-display-row>span,.bulletin-order .worship-display-row>ul{font-size:14px;font-weight:400;color:#536a7c;line-height:1.55}
-.dark-mode .bulletin-paper .bulletin-print-title{color:#bfd0df}
-.dark-mode .bulletin-part>.bulletin-section-title{color:#eaf3fa}
-.dark-mode .bulletin-order>.bulletin-section-title{background:#244658;border-left-color:#83dce0;color:#edfaff}
-.dark-mode .bulletin-order .worship-item-title{color:#dbe9f4}
-.dark-mode .bulletin-order .worship-display-row>span,.dark-mode .bulletin-order .worship-display-row>ul{color:#bfd0df}
+.dark-mode .bulletin-paper{--bulletin-ink:#e3edf5;color:var(--bulletin-ink)}
+.bulletin-paper .bulletin-print-title,.bulletin-paper>.eyebrow{font-size:15px;font-weight:400;letter-spacing:0;text-transform:none;text-align:left;color:var(--bulletin-ink);line-height:1.55;margin:0 0 5px}
+.bulletin-paper>.bulletin-theme{font-size:20px;font-weight:700;line-height:1.35;letter-spacing:0;color:var(--bulletin-ink);margin:10px 0 18px;overflow-wrap:anywhere}
+.bulletin-paper .bulletin-part{padding:16px 0}
+.bulletin-paper .bulletin-part>.bulletin-section-title,.bulletin-print-only .bulletin-part>.bulletin-section-title{font-size:20px;font-weight:700;line-height:1.35;letter-spacing:0;margin:0 0 12px;color:var(--bulletin-ink);background:none;border:0;border-radius:0;padding:0;text-transform:none}
+.bulletin-paper .bulletin-lines,.bulletin-paper .worship-display-row>span,.bulletin-paper .worship-display-row>ul,.bulletin-paper .worship-item-title,.bulletin-print-only .bulletin-lines,.bulletin-print-only .worship-display-row>span,.bulletin-print-only .worship-display-row>ul,.bulletin-print-only .worship-item-title{font-size:15px;line-height:1.55;letter-spacing:0;color:var(--bulletin-ink)}
+.bulletin-paper .worship-item-title,.bulletin-print-only .worship-item-title{font-weight:600;margin:0}
+.bulletin-paper .worship-display-row>span,.bulletin-paper .worship-display-row>ul,.bulletin-print-only .worship-display-row>span,.bulletin-print-only .worship-display-row>ul{font-weight:400;margin:0;padding-left:12px}
+.bulletin-paper .worship-display-row>ul,.bulletin-print-only .worship-display-row>ul{padding-left:29px}
+.bulletin-paper .worship-display,.bulletin-print-only .worship-display{gap:10px;padding:0}
+.bulletin-paper .worship-display-row,.bulletin-print-only .worship-display-row{gap:3px}
 @media print{
- body>.bulletin-print-only .bulletin-section-title{font-size:13pt;margin:0 0 7pt}
- body>.bulletin-print-only .bulletin-order>.bulletin-section-title{font-size:15pt;padding:5pt 0;border:0;border-bottom:1px solid #777;border-radius:0;margin:0 0 9pt}
- body>.bulletin-print-only .worship-item-title{font-size:10.5pt;line-height:1.3;margin:0}
- body>.bulletin-print-only .worship-display-row>span,body>.bulletin-print-only .worship-display-row>ul{font-size:10.5pt;line-height:1.35}
- body>.bulletin-print-only .worship-display{gap:5pt;padding:0}
+ body>.bulletin-print-only{--bulletin-ink:#000;font-family:inherit;font-size:11pt;line-height:1.45}
+ body>.bulletin-print-only h1,body>.bulletin-print-only>h2,body>.bulletin-print-only .bulletin-part>.bulletin-section-title{font-size:14pt;font-weight:700;line-height:1.35;letter-spacing:0}
+ body>.bulletin-print-only .bulletin-part>.bulletin-section-title{margin:0 0 6pt}
+ body>.bulletin-print-only .worship-item-title,body>.bulletin-print-only .worship-display-row>span,body>.bulletin-print-only .worship-display-row>ul,body>.bulletin-print-only .bulletin-lines{font-size:11pt;line-height:1.45}
+ body>.bulletin-print-only .worship-display{gap:5pt}
 }
