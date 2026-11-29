@@ -117,7 +117,7 @@ function drawList(){
  }
  list.innerHTML=visible.map(([id,p])=>{
    const mine=p.authorId===currentUser.uid;
-   const canViewTotal=isAdmin();
+   const canViewTotal=isAdmin()&&!mine;
    const waiting=cooldownRemaining(id)>0;
    const total=prayerTotals.get(id);
    return `<div class="prayer-list-row ${id===selectedPrayerId?"selected":""}">
@@ -147,7 +147,7 @@ function drawList(){
      <span class="pill ${p.visibility==="leadership"?"warning":""}">${p.visibility==="leadership"?"Private":"Church Members"}</span></div>
    <p class="section-note">Beginning date: ${esc(p.beginDate||formatDate(p.createdAt))} · ${esc(p.category||"Uncategorized")} · Shared ${formatDate(p.createdAt)}${canEdit?" by "+esc(p.authorName):""}</p>
    <p class="prayer-body">${escapeRequestText(p.text)}</p>
-   ${isAdmin()?`<p class="prayer-total">${total===undefined?"Loading prayer count…":total+" prayers recorded"}</p>`:""}
+   ${isAdmin()&&p.authorId!==currentUser.uid?`<p class="prayer-total">${total===undefined?"Loading prayer count…":total+" prayers recorded"}</p>`:""}
    ${canEdit?`<button class="button outline" type="button" data-edit-prayer="${esc(selectedPrayerId)}">Edit / Answer / Remove Request</button>`:""}
  </article>`;
  list.querySelector(".prayer-list-row.selected")?.append(details.firstElementChild);
@@ -179,7 +179,7 @@ function syncPrayed(){
 function syncTotals(){
  const keep=new Set();
  for(const [id,p] of activeRequests()){
-   if(!isAdmin())continue;
+   if(!isAdmin()||p.authorId===currentUser.uid)continue;
    keep.add(id);
    if(totalListeners.has(id))continue;
    const marker=session;
