@@ -2,6 +2,7 @@ import { auth, db } from "./firebase.js";
 import { sendPhonePush } from "./notifications.js?v=members1";
 import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+const pagePermissions=[["prayer","Prayer & Answered Prayers"],["missions","Missions"],["studies","Bible Study & Discipleship"],["bulletin","Sunday Bulletin"],["sermons","Sermons"],["groups","Ministry Groups"],["hymns","Digital Hymnal"]];
 function option(value, label) { return new Option(label, value); }
 
 export async function mountMembers(root) {
@@ -13,6 +14,11 @@ export async function mountMembers(root) {
  const form = root.querySelector("#compose-member");
  const name = root.querySelector("#group-name");
  let members, groups;
+ const directory=root.querySelector("#member-directory-list"),search=root.querySelector("#member-directory-search"),permissionBox=root.querySelector("#page-permission-options");
+ function selectMember(id,compose=false,push=false){member.value=id;member.onchange();if(compose){form.elements.target.value="member";form.elements.push.checked=push;form.scrollIntoView({behavior:"smooth",block:"start"});form.elements.subject.focus();}else {root.querySelector(".page-permission-editor").open=true;member.scrollIntoView({behavior:"smooth",block:"center"});}}
+ function drawDirectory(){if(!members)return;directory.replaceChildren();const q=search.value.trim().toLowerCase();for(const [id,p] of members){if(![p.displayName,p.email].join(" ").toLowerCase().includes(q))continue;const row=document.createElement("article");row.className="directory-admin-row";const n=document.createElement("strong"),email=document.createElement("small"),actions=document.createElement("div");n.textContent=(p.displayName||p.email||id)+(p.role==="admin"?" · Admin":"");email.textContent=p.email||"No email";actions.className="directory-admin-actions";for(const [label,action] of [["Message",()=>selectMember(id,true,false)],["Notify",()=>selectMember(id,true,true)],["Permissions",()=>selectMember(id)]]){const b=document.createElement("button");b.type="button";b.className="button outline";b.textContent=label;b.onclick=action;actions.append(b);}if(p.email){const a=document.createElement("a");a.className="button outline";a.href="mailto:"+encodeURIComponent(p.email).replace(/%40/g,"@");a.textContent="Email";actions.append(a);}row.append(n,email,actions);directory.append(row);}if(!directory.children.length)directory.textContent="No matching members.";}
+ search.oninput=drawDirectory;
+ member.onchange=()=>{const p=members?.get(member.value);permissionBox.replaceChildren();for(const [key,label] of pagePermissions){const row=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.value=key;box.checked=p?.role==="admin"||!!p?.pagePermissions?.includes(key);box.disabled=!p||p.role==="admin";row.append(box," "+label);permissionBox.append(row);}root.querySelector("#save-page-permissions").disabled=!p||p.role==="admin";};
  const rosterList=root.querySelector("#all-roster-members"), rosterName=root.querySelector("#new-roster-name");
  async function refresh() {
   const [people, lists, manual] = await Promise.all([
@@ -37,7 +43,7 @@ export async function mountMembers(root) {
   const entries=[...members].map(([id,p])=>({name:p.displayName||p.email||id,detail:p.email||"Registered account"})).concat(manual.docs.map(d=>({name:d.data().name,detail:"No app account"}))).sort((a,b)=>a.name.localeCompare(b.name));
   for(const p of entries){const row=document.createElement("p"), label=document.createElement("strong"), detail=document.createElement("small");label.textContent=p.name;detail.textContent=p.detail;row.append(label,document.createElement("br"),detail);rosterList.append(row);}
   root.querySelector("#all-roster-count").textContent=entries.length+" scheduling members";
-  group.onchange();
+  group.onchange();member.onchange();drawDirectory();
  }
  group.onchange=()=>{
   const current=groups.get(group.value);
@@ -51,6 +57,7 @@ export async function mountMembers(root) {
   try{await action();}catch(e){feedback.textContent=e.message||"Could not complete this action.";}
   finally{controls.disabled=false;}
  }
+ root.querySelector("#save-page-permissions").onclick=()=>run(async()=>{const id=member.value,p=members.get(id);if(!p||p.role==="admin")throw Error("Choose a non-administrator member.");const permissions=Array.from(permissionBox.querySelectorAll("input:checked"),b=>b.value);await setDoc(doc(db,"users",id),{pagePermissions:permissions},{merge:true});await refresh();member.value=id;member.onchange();feedback.textContent="Page permissions saved. Member may need to reopen the app.";});
  root.querySelector("#add-roster-member").onclick=()=>run(async()=>{
   const name=rosterName.value.trim();
   if(!name||name.length>80)throw Error("Enter a name (up to 80 characters).");
@@ -107,8 +114,8 @@ export async function mountMembers(root) {
 
 export function membersPage(){
  return `<h1>Members &amp; Groups</h1><div id="members-admin"><p role="status" aria-live="polite"></p><fieldset disabled>
- <section class="card"><h2>Members</h2><p id="roster-count"></p><label>Approved members<select class="field" id="member-choice"></select></label>
- <button class="button outline" id="remove-member">Remove member access</button></section>
+ <section class="card"><h2>Member Directory</h2><p id="roster-count"></p><input class="field" id="member-directory-search" type="search" placeholder="Search name or email" aria-label="Search member directory"><div id="member-directory-list"></div><label>Approved members<select class="field" id="member-choice"></select></label>
+ <details class="page-permission-editor"><summary>Assign page permissions</summary><p class="section-note">Editors can manage only their assigned pages. Prayer editors cannot access other members’ leadership-only requests.</p><div id="page-permission-options"></div><button type="button" class="button" id="save-page-permissions">Save permissions</button></details><button type="button" class="button outline" id="remove-member">Remove member access</button></section>
  <section class="card"><h2>Scheduling Members</h2><p class="muted">Registered members and members without an app account. All can be assigned to Sunday positions; only registered members can receive app messages.</p><p id="all-roster-count"></p><label>Add a member without email<input class="field" id="new-roster-name" maxlength="80" placeholder="Full name"></label><button type="button" class="button" id="add-roster-member">Add member</button><details><summary>View all scheduling members</summary><div id="all-roster-members"></div></details></section>
  <section class="card"><h2>Groups</h2><label>Saved group<select class="field" id="group-choice"></select></label>
  <details><summary>Create or edit a group</summary><label>Group name<input class="field" id="group-name" maxlength="80"></label><div id="group-members"></div><button class="button" id="save-group">Save group</button></details></section>
