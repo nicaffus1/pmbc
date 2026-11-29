@@ -1,7 +1,50 @@
 import {db} from "./firebase.js";
 import {collection,doc,query,where,onSnapshot,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const escapeHTML=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const template="Opening Scripture ()\nAnnouncements & Prayer Request\nOffering\nCall to Worship ()\nCongregational Singing (book)\n59 Amazing Grace\n123 Holy, Holy, Holy\n99 Trust and Obey\nSpecial\nSermon\nHymn of Invitation\n111 Near the Cross\nClosing Scripture";
+// Structured editor serializes to the existing order-of-service text field.
+const worshipFields=[
+ ["opening","Opening Scripture","Scripture reference"],
+ ["announcements","Announcements & Prayer Request",null],
+ ["offering","Offering",null],
+ ["call","Call to Worship","Scripture reference"],
+ ["songs","Congregational Singing","Hymn number and title"],
+ ["special","Special","Song or person (optional)"],
+ ["sermon","Sermon","Title or Scripture (optional)"],
+ ["invitation","Hymn of Invitation","Hymn number and title"],
+ ["closing","Closing Scripture","Scripture reference"]
+];
+const oldExample="Opening Scripture ()\nAnnouncements & Prayer Request\nOffering\nCall to Worship ()\nCongregational Singing (book)\n59 Amazing Grace\n123 Holy, Holy, Holy\n99 Trust and Obey\nSpecial\nSermon\nHymn of Invitation\n111 Near the Cross\nClosing Scripture";
+function parseOrder(order){
+ const values={songs:[]};let current="",recognized=0,unknown=[];
+ for(const raw of String(order||"").split("\n")){
+  const line=raw.trim();if(!line)continue;
+  const field=worshipFields.find(([,label])=>line===label||line.startsWith(label+" — ")||line.startsWith(label+": ")||line.startsWith(label+" ("));
+  if(field){const [key,label]=field;current=key;recognized++;const tail=line.slice(label.length).trim().replace(/^[:—]\s*/,"").replace(/^\((.*)\)$/,"$1");if(tail&&!(key==="songs"&&tail.toLowerCase()==="book")){if(key==="songs")values.songs.push(tail);else values[key]=tail;}continue;}
+  if(current==="songs")values.songs.push(line);else if(current==="invitation"&&!values.invitation)values.invitation=line;else unknown.push(line);
+ }
+ return {values,legacy:!!order&&(recognized!==worshipFields.length||unknown.length>0)};
+}
+const input=(key,placeholder,value="")=>'<input class="field" name="worship_'+key+'" maxlength="160" placeholder="'+escapeHTML(placeholder)+'" value="'+escapeHTML(value)+'">';
+function songRow(value=""){return '<div class="bulletin-song-row">'+input("song","Hymn number and title",value)+'<button type="button" class="button outline" data-remove-song aria-label="Remove hymn">−</button></div>';}
+function structuredEditor(order){
+ const {values,legacy}=parseOrder(order);
+ return '<fieldset class="bulletin-fields"><legend>Order of worship</legend><p class="section-note">Fill in the blanks for this Sunday. The service headings are already provided.</p>'+
+ worshipFields.map(([key,label,placeholder])=>key==="songs"?'<div class="bulletin-slot"><strong>'+label+' (Book)</strong><div id="bulletinSongs">'+(values.songs.length?values.songs:["","",""]).map(songRow).join("")+'</div><button type="button" class="button outline" id="addBulletinSong">+ Add hymn</button></div>':placeholder?'<label class="bulletin-slot">'+label+input(key,placeholder,values[key]||"")+'</label>':'<div class="bulletin-fixed">'+label+'</div>').join("")+
+ '<button type="button" class="button outline" id="clearBulletinFields">Clear worship fields</button>'+
+ (legacy?'<details class="bulletin-legacy"><summary>Existing custom order (preserved)</summary><label>Custom order<textarea class="field" name="legacyOrder" rows="8" maxlength="2500">'+escapeHTML(order)+'</textarea></label><label><input type="checkbox" name="useLegacy" checked> Keep custom order instead of structured fields</label></details>':'')+'</fieldset>';
+}
+function orderFromForm(form){
+ if(form.elements.namedItem("useLegacy")?.checked)return form.elements.namedItem("legacyOrder").value.trim();
+ return worshipFields.flatMap(([key,label,placeholder])=>{
+  if(key==="songs")return [label+" (Book)",...Array.from(form.querySelectorAll('[name="worship_song"]'),el=>el.value.trim()).filter(Boolean)];
+  const value=placeholder?form.elements.namedItem("worship_"+key)?.value.trim():"";
+  return [label+(value?" — "+value:"")];
+ }).join("\n");
+}
+function readRecord(form){
+ const record={};for(const f of fields)record[f]=f==="order"?orderFromForm(form):String(form.elements.namedItem(f).value||"").trim();
+ record.published=form.elements.namedItem("published").checked;return record;
+}
 const fields=["date","theme","scripture","order","announcements","notes"];
 let stop=null,root=null,admin=false,latest=null;
 const upcoming=()=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const d=new Date(p+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return d.toISOString().slice(0,10);};
@@ -19,24 +62,26 @@ function draw(){
  '<label>Service date<input class="field" type="date" name="date" value="'+escapeHTML(data?.date||upcoming())+'" required></label>'+
  '<label>Service theme / title<input class="field" name="theme" maxlength="120" value="'+escapeHTML(data?.theme||"")+'" placeholder="Sunday Worship"></label>'+
  '<label>Scripture reading<textarea class="field" name="scripture" rows="2" maxlength="1000"></textarea></label>'+
- '<label>Order of service (one item per line)<textarea class="field" name="order" rows="14" maxlength="2500"></textarea></label><button type="button" class="button outline" id="bulletinTemplate">Load worship template</button><p class="section-note">Edit the Scripture references, hymn numbers and names as needed. Loading the template replaces only the order of service.</p>'+
+ structuredEditor(data?.order===oldExample?"":data?.order||"")+
  '<label>Announcements<textarea class="field" name="announcements" rows="5" maxlength="2500"></textarea></label>'+
  '<label>Sermon notes<textarea class="field" name="notes" rows="5" maxlength="2500"></textarea></label>'+
  '<label class="bulletin-check"><input type="checkbox" name="published"> Publish to everyone</label>'+
  '<button class="button" type="submit">Save bulletin</button><p class="section-note" id="bulletinStatus" role="status"></p></form></details>':"");
  const form=root.querySelector("#bulletinForm");if(!form)return;
- for(const f of ["scripture","order","announcements","notes"])form.elements.namedItem(f).value=data?.[f]||(f==="order"?template:"");
+ for(const f of ["scripture","announcements","notes"])form.elements.namedItem(f).value=data?.[f]||"";
  form.elements.namedItem("published").checked=!!data?.published;
- root.querySelector("#bulletinTemplate").onclick=()=>{const field=form.elements.namedItem("order");if(!field.value||field.value===template||confirm("Replace the current order of service with the template?"))field.value=template;};
- root.querySelector("#printBulletinButton").onclick=()=>{const record={};for(const f of fields)record[f]=String(form.elements.namedItem(f).value||"").trim();const old=root.querySelector("#printBulletin");const paper=document.createElement("article");paper.className="bulletin-print-only";paper.innerHTML="<h1>Providence Missionary Baptist Church</h1><p>"+escapeHTML(record.date)+"</p><h2>"+escapeHTML(record.theme||"Sunday Worship")+"</h2>"+item("Scripture Reading",record.scripture)+item("Order of Service",record.order)+item("Announcements",record.announcements)+item("Sermon Notes",record.notes);document.body.append(paper);const cleanup=()=>paper.remove();window.addEventListener("afterprint",cleanup,{once:true});window.print();};
+ const songs=form.querySelector("#bulletinSongs");
+ form.querySelector("#addBulletinSong").onclick=()=>{if(songs.children.length>=10)return;songs.insertAdjacentHTML("beforeend",songRow());songs.lastElementChild.querySelector("input").focus();};
+ songs.addEventListener("click",e=>{const b=e.target.closest("[data-remove-song]");if(b)b.closest(".bulletin-song-row").remove();});
+ form.querySelector("#clearBulletinFields").onclick=()=>{if(!confirm("Clear the worship fields for a new service? Announcements and notes will remain."))return;for(const el of form.querySelectorAll('[name^="worship_"]'))el.value="";songs.innerHTML=songRow()+songRow()+songRow();const legacy=form.elements.namedItem("useLegacy");if(legacy)legacy.checked=false;form.elements.namedItem("date").value=upcoming();};
+ root.querySelector("#printBulletinButton").onclick=()=>{const record=readRecord(form);const paper=document.createElement("article");paper.className="bulletin-print-only";paper.innerHTML="<h1>Providence Missionary Baptist Church</h1><p>"+escapeHTML(record.date)+"</p><h2>"+escapeHTML(record.theme||"Sunday Worship")+"</h2>"+item("Scripture Reading",record.scripture)+item("Order of Service",record.order)+item("Announcements",record.announcements)+item("Sermon Notes",record.notes);document.querySelectorAll(".bulletin-print-only").forEach(el=>el.remove());document.body.append(paper);window.addEventListener("afterprint",()=>paper.remove(),{once:true});window.print();};
  form.addEventListener("submit",save);
 }
 async function save(e){
  e.preventDefault();if(!admin)return;
  const form=e.currentTarget,submit=form.querySelector('button[type="submit"]'),status=form.querySelector("#bulletinStatus");
- const record={};
- for(const f of fields)record[f]=String(form.elements.namedItem(f).value||"").trim();
- record.published=form.elements.namedItem("published").checked;
+ const record=readRecord(form);
+ if(record.order.length>2500){status.textContent="The order of worship is too long. Please shorten it.";return;}
  if(!/^\d{4}-\d{2}-\d{2}$/.test(record.date)){status.textContent="Choose a service date.";return;}
  submit.disabled=true;status.textContent="Saving…";
  try{await setDoc(doc(db,"churchBulletins","current"),{...record,updatedAt:serverTimestamp()});
