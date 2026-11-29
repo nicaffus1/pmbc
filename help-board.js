@@ -7,11 +7,13 @@ const approved=()=>!!user&&profile?.status==="approved";
 const admin=()=>approved()&&profile?.role==="admin";
 function draw(){
  if(!root)return;
+ const expanded=new Set([...root.querySelectorAll("details[data-need][open]")].map(el=>el.dataset.need));
+ const draft=root.querySelector("#newNeedForm");const draftValues=draft?Object.fromEntries(new FormData(draft)):null;const creating=!!draft?.closest("details")?.open;
  const items=[...requests.entries()].filter(([id,x])=>x.status==="open"||admin()||x.authorId===user?.uid).sort((a,b)=>(b[1].createdAt?.toMillis?.()||0)-(a[1].createdAt?.toMillis?.()||0));
  const requestedId = new URLSearchParams(location.hash.split("?")[1]).get("need");
  const selected = items.findIndex(([id])=>id===requestedId);
  if(selected>0) items.unshift(items.splice(selected,1)[0]);
- root.innerHTML='<header class="resource-intro"><span class="eyebrow">Serve one another</span><h1>Church Help Board</h1><p class="muted">Practical needs and ways to help within the church. Please avoid posting sensitive medical or family details.</p></header>'+
+ root.innerHTML='<header class="resource-intro"><h2>Church Needs &amp; Help</h2><p class="muted">Practical ways to help one another.</p></header>'+
  (!approved()?'<article class="card">Sign in with an approved church account to view or offer help.</article>':
  '<details class="card resource-create"><summary>+ Share a practical need</summary><form id="newNeedForm" class="stack">'+
  '<label>What is needed?<input class="field" name="title" required minlength="3" maxlength="120" placeholder="A meal, a ride, help moving…"></label>'+
@@ -19,22 +21,24 @@ function draw(){
  '<label>Details<textarea class="field" name="details" required minlength="5" maxlength="800" rows="4"></textarea></label>'+
  '<button class="button" type="submit">Post need</button></form></details>'+
  (message?'<p class="notice" role="status">'+esc(message)+'</p>':"")+
- (items.length?items.map(([id,r])=>card(id,r)).join(""):'<article class="card"><p>No current needs have been posted.</p></article>'));
- root.querySelector("#newNeedForm")?.addEventListener("submit",createNeed);
+ ('<section class="card help-list"><h3>Open needs</h3>'+(items.filter(([,r])=>r.status==="open").map(([id,r])=>card(id,r)).join("")||'<p class="muted">No open needs.</p>')+'</section>'+(items.some(([,r])=>r.status!=="open")?'<details class="card"><summary>Completed needs</summary>'+items.filter(([,r])=>r.status!=="open").map(([id,r])=>card(id,r)).join("")+'</details>':"")));
+ for(const el of root.querySelectorAll("details[data-need]"))if(expanded.has(el.dataset.need)||el.dataset.need===requestedId)el.open=true;
+ const form=root.querySelector("#newNeedForm");if(form&&draftValues){for(const [k,v] of Object.entries(draftValues))if(form.elements.namedItem(k))form.elements.namedItem(k).value=v;if(creating)form.closest("details").open=true;}
+ form?.addEventListener("submit",createNeed);
  root.querySelectorAll("[data-help-offer]").forEach(b=>b.addEventListener("click",()=>toggleOffer(b.dataset.helpOffer)));
  root.querySelectorAll("[data-help-close]").forEach(b=>b.addEventListener("click",()=>closeNeed(b.dataset.helpClose)));
  syncOffers(items);
 }
 function card(id,r){
  const own=r.authorId===user.uid,offer=responses.get(id)||[],mine=offer.some(x=>x.memberId===user.uid);
- return '<article class="card help-item"><span class="eyebrow">'+esc(r.category)+'</span><h2>'+esc(r.title)+'</h2>'+
+ return '<details class="help-item help-row" data-need="'+esc(id)+'"><summary><span><strong>'+esc(r.title)+'</strong><small class="muted">'+esc(r.category)+' · '+esc(r.authorName)+'</small></span><span class="help-status">'+(r.status==="open"?"Open":"Completed")+'</span></summary><div class="help-expanded">'+
  '<p>'+esc(r.details).replace(/\n/g,"<br>")+'</p>'+
  '<p class="section-note">Posted by '+esc(r.authorName)+' · '+(r.status==="open"?"Open":"Completed")+'</p>'+
  (r.status==="open"&&!own?'<button type="button" class="button outline" data-help-offer="'+esc(id)+'">'+(mine?"Withdraw offer":"I can help")+'</button>':"")+
  (own||admin()?'<div class="help-volunteers"><strong>People offering to help</strong>'+
  (offer.length?'<ul>'+offer.map(x=>'<li>'+esc(x.memberName)+'</li>').join("")+'</ul>':'<p class="muted">No offers yet.</p>')+'</div>':"")+
  (r.status==="open"&&(own||admin())?'<button type="button" class="button outline" data-help-close="'+esc(id)+'">Mark completed</button>':"")+
- '</article>';
+ '</div></details>';
 }
 function syncOffers(items){
  const wanted=new Set(items.map(([id])=>id));
@@ -52,7 +56,7 @@ async function createNeed(e){
  const f=e.currentTarget;
  const title=String(f.elements.namedItem("title").value).trim(),details=String(f.elements.namedItem("details").value).trim(),category=f.elements.namedItem("category").value;
  if(title.length<3||details.length<5)return;
- try{await addDoc(collection(db,"helpRequests"),{title,details,category,authorId:user.uid,authorName:profile.displayName||"Church Member",status:"open",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});message="Your request has been posted.";draw();}
+ try{await addDoc(collection(db,"helpRequests"),{title,details,category,authorId:user.uid,authorName:profile.displayName||"Church Member",status:"open",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});f.reset();f.closest("details").open=false;message="Your request has been posted.";draw();}
  catch(err){message="Could not post: "+(err.code||"check access");draw();}
 }
 async function toggleOffer(id){
