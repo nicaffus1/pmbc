@@ -738,34 +738,10 @@ export function mountServe(container,user,userProfile){
  if(!root)return;
  if(!approved()){
    root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
-    <p class="notice">${!account?"Sign in through More to view ministries.":"Your membership must be approved to view ministries."}</p>`;
+    <p class="notice">${!account?"Sign in to view the Sunday service roster.":"Your membership must be approved to view the Sunday service roster."}</p>`;
    return;
  }
  root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
- <p class="muted serve-intro">Find a place to help, choose a role, and reserve your spot.</p>
- <div id="sundayRoster"></div>
- <div id="serveMessage" hidden></div>
- <div class="serve-heading"><h2>Church Ministries</h2><span>Volunteer opportunities</span></div>
- <label class="ministry-picker-label" for="ministryPicker">Select a Ministry</label>
- <select id="ministryPicker" class="field" aria-label="Select a Ministry"></select>
- <div id="ministriesList" aria-live="polite"><p class="muted">Loading ministries…</p></div>`;
+ <div id="sundayRoster"></div>`;
  stopSundayRoster=mountSundayRoster(root.querySelector("#sundayRoster"),account,profile);
- root.addEventListener("submit",onSubmit);
- root.addEventListener("click",onClick);
- root.addEventListener("change",onChange);
- // Hide completed opportunities even when the page stays open across the end time.
- clockRefresh=setInterval(()=>draw(),60000);
- const token=sequence;
- stops.push(onSnapshot(collection(db,"ministries"),snap=>{
-   if(token!==sequence)return;
-   for(const d of snap.docs){
-     if(d.data().active)watchPositions(d.id,token);
-   }
-   ministries=new Map(snap.docs.map(d=>[d.id,{id:d.id,...d.data()}]));
-   draw();
- },err=>{
-   if(token!==sequence)return;
-   root.querySelector("#ministriesList").innerHTML=
-    '<p class="error">Unable to load ministries ('+esc(err.code||"network error")+').</p>';
- }));
 }
