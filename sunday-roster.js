@@ -23,7 +23,7 @@ export function mountSundayRoster(root,user,profile){
  const change=e=>{const id=e.target.dataset.regular||e.target.dataset.sub;if(!id||!admin)return;const uid=e.target.value,n=members.find(m=>m.id===uid)?.name||"";if(e.target.dataset.regular)save(()=>setDoc(ref(id),{uid,name:n}));else {const target=weekRef(id);save(()=>runTransaction(db,async tx=>{const s=await tx.get(target),w=s.data()||{};tx.set(target,{unavailable:!!w.unavailable,substituteUid:uid,substituteName:n});}));}};
  root.addEventListener("click",click);root.addEventListener("change",change);
  const stop=onSnapshot(collection(db,"sundayRoles"),s=>{regular=new Map(s.docs.map(d=>[d.id,d.data()]));ready=true;render();},()=>{error="Sunday roster unavailable. Please contact an administrator.";render();});
- if(admin)getDocs(collection(db,"users")).then(s=>{members=s.docs.filter(d=>d.data().status==="approved").map(d=>({id:d.id,name:d.data().displayName||"Member"})).sort((a,b)=>a.name.localeCompare(b.name));render();}).catch(()=>{error="Unable to load approved members.";render();});
+ if(admin)Promise.all([getDocs(collection(db,"users")),getDocs(collection(db,"rosterMembers"))]).then(([s,m])=>{members=s.docs.filter(d=>d.data().status==="approved").map(d=>({id:d.id,name:d.data().displayName||"Member"})).concat(m.docs.map(d=>({id:"roster:"+d.id,name:d.data().name}))).sort((a,b)=>a.name.localeCompare(b.name));render();}).catch(()=>{error="Unable to load approved members.";render();});
  watchWeek();
  return ()=>{disposed=true;stop();weekStop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
 }
