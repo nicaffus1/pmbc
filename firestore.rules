@@ -861,11 +861,19 @@ service cloud.firestore {
       allow read: if approvedMember();
       allow create, update: if isAdmin()
         && month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.keys().hasOnly(['benevolence','oldBusiness','newBusiness','updatedAt'])
+        && request.resource.data.keys().hasOnly(['benevolence','oldBusiness','newBusiness','updatedAt','discussionNotes','preBenevolence','preMaintenance','preFinances','preMinistries','preOldBusiness','preNewBusiness','preOther'])
         && request.resource.data.keys().hasAll(['benevolence','oldBusiness','newBusiness','updatedAt'])
         && request.resource.data.benevolence is string && request.resource.data.benevolence.size() <= 12000
         && request.resource.data.oldBusiness is string && request.resource.data.oldBusiness.size() <= 12000
         && request.resource.data.newBusiness is string && request.resource.data.newBusiness.size() <= 12000
+        && (!('discussionNotes' in request.resource.data) || (request.resource.data.discussionNotes is string && request.resource.data.discussionNotes.size() <= 12000))
+        && (!('preBenevolence' in request.resource.data) || (request.resource.data.preBenevolence is string && request.resource.data.preBenevolence.size() <= 12000))
+        && (!('preMaintenance' in request.resource.data) || (request.resource.data.preMaintenance is string && request.resource.data.preMaintenance.size() <= 12000))
+        && (!('preFinances' in request.resource.data) || (request.resource.data.preFinances is string && request.resource.data.preFinances.size() <= 12000))
+        && (!('preMinistries' in request.resource.data) || (request.resource.data.preMinistries is string && request.resource.data.preMinistries.size() <= 12000))
+        && (!('preOldBusiness' in request.resource.data) || (request.resource.data.preOldBusiness is string && request.resource.data.preOldBusiness.size() <= 12000))
+        && (!('preNewBusiness' in request.resource.data) || (request.resource.data.preNewBusiness is string && request.resource.data.preNewBusiness.size() <= 12000))
+        && (!('preOther' in request.resource.data) || (request.resource.data.preOther is string && request.resource.data.preOther.size() <= 12000))
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
