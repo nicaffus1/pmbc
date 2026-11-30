@@ -21,8 +21,6 @@ let busy = false;
 let errors = [];
 let loaded = new Set();
 let selectedPrayerId = "";
-let prayerTotals = new Map();
-let totalListeners = new Map();
 let ownPrayerListeners = new Map();
 let prayerRefreshTimer = null;
 const PRAYER_COOLDOWN_MS = 60 * 60 * 1000;
@@ -45,11 +43,12 @@ function formatDate(timestamp){
  if(!timestamp?.toDate)return "Just now";
  return timestamp.toDate().toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 }
+function formatBeginningDate(date){const d=new Date(date+"T12:00:00Z");return Number.isNaN(d.getTime())?date:d.toLocaleDateString(undefined,{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"});}
 function escapeRequestText(text){return esc(text).replace(/\n/g,"<br>");}
 
 function baseScreen(){
  return `<span class="eyebrow">PMBC Community</span><h1>Prayer List</h1>
- <p class="muted">Tap a name to read the request. Check the circle to record a prayer; it becomes available again after one hour.</p>
+ <p class="muted">Tap a request for more details. Check the circle to record a prayer; it becomes available again after one hour.</p>
  <div id="prayerNotice" class="notice" hidden></div>
  <details class="card prayer-composer" id="prayerComposer">
    <summary>+ Submit a Prayer Request</summary>
@@ -61,7 +60,7 @@ function baseScreen(){
      <textarea class="field prayer-textarea" name="text" id="requestText" maxlength="2000" minlength="3"
        rows="4" placeholder="How can we pray?" required></textarea>
      <label for="prayerCategory">Category</label><select class="field" name="category" id="prayerCategory">${categories.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
-     <label for="prayerStart">Beginning date</label><input class="field" type="date" name="beginDate" id="prayerStart" required value="${today()}" max="${today()}">
+     <label for="prayerStart">Request date</label><input class="field" type="date" name="beginDate" id="prayerStart" required value="${today()}" max="${today()}">
      <label for="requestVisibility">Who can see this request?</label>
      <select class="field" name="visibility" id="requestVisibility">
        <option value="members">Approved church members</option>
@@ -117,16 +116,13 @@ function drawList(){
    return;
  }
  list.innerHTML=visible.map(([id,p])=>{
-   const mine=p.authorId===currentUser.uid;
-   const canViewTotal=isAdmin()&&!mine;
    const waiting=cooldownRemaining(id)>0;
-   const total=prayerTotals.get(id);
    return `<div class="prayer-list-row ${id===selectedPrayerId?"selected":""}">
      <button class="prayer-person" type="button" data-select-prayer="${esc(id)}"
        aria-pressed="${id===selectedPrayerId?"true":"false"}">
        <span class="prayer-person-name">${esc(prayerName(p))}</span>
        ${p.visibility==="leadership"?'<span class="pill warning">Private</span>':""}
-       ${canViewTotal&&total!==undefined?`<span class="prayer-count">${total} prayers</span>`:""}
+       <span class="prayer-request-preview">${esc(p.text||"")}</span>
        <span class="prayer-person-arrow" aria-hidden="true">›</span>
      </button>
      <button class="prayer-check ${waiting?"prayed":""}" type="button" data-prayed="${esc(id)}"
@@ -142,13 +138,11 @@ function drawList(){
  const p=requestsById.get(selectedPrayerId);
  if(!p){details.innerHTML="";return;}
  const canEdit=p.authorId===currentUser.uid||canModerate(p);
- const total=prayerTotals.get(selectedPrayerId);
  details.innerHTML=`<article class="card prayer-selected-detail">
    <div class="row"><h2>${esc(prayerName(p))}</h2>
      <span class="pill ${p.visibility==="leadership"?"warning":""}">${p.visibility==="leadership"?"Private":"Church Members"}</span></div>
-   <p class="section-note">Beginning date: ${esc(p.beginDate||formatDate(p.createdAt))} · ${esc(p.category||"Uncategorized")} · Shared ${formatDate(p.createdAt)}${canEdit?" by "+esc(p.authorName):""}</p>
+   <p class="section-note">${esc(p.beginDate?formatBeginningDate(p.beginDate):formatDate(p.createdAt))} · ${esc(p.category||"Uncategorized")}${canEdit?" · Posted by "+esc(p.authorName):""}</p>
    <p class="prayer-body">${escapeRequestText(p.text)}</p>
-   ${isAdmin()&&p.authorId!==currentUser.uid?`<p class="prayer-total">${total===undefined?"Loading prayer count…":total+" prayers recorded"}</p>`:""}
    ${canEdit?`<button class="button outline" type="button" data-edit-prayer="${esc(selectedPrayerId)}">Edit / Answer / Remove Request</button>`:""}
  </article>`;
  list.querySelector(".prayer-list-row.selected")?.append(details.firstElementChild);
@@ -177,39 +171,12 @@ function syncPrayed(){
    ownPrayerListeners.set(id,stop);
  }
 }
-function syncTotals(){
- const keep=new Set();
- for(const [id,p] of activeRequests()){
-   if(!isAdmin()||p.authorId===currentUser.uid)continue;
-   keep.add(id);
-   if(totalListeners.has(id))continue;
-   const marker=session;
-   const unsubscribe=onSnapshot(collection(db,"prayers",id,"prayedBy"),snapshot=>{
-     if(marker!==session)return;
-     const total=snapshot.docs.reduce((sum,d)=>sum+(Number.isInteger(d.data().count)?d.data().count:1),0);
-     prayerTotals.set(id,total);
-     drawList();
-   },error=>{
-     if(marker!==session)return;
-     prayerTotals.delete(id);
-     setNotice("Unable to load your prayer totals ("+(error.code||"error")+"). The updated Firestore rules may need publishing.",true);
-   });
-   totalListeners.set(id,unsubscribe);
- }
- for(const [id,stop] of totalListeners){
-   if(keep.has(id))continue;
-   try{stop();}catch{}
-   totalListeners.delete(id);
-   prayerTotals.delete(id);
- }
-}
 function updateFeed(feedName,snapshot,streams){
  const set=new Map(snapshot.docs.map(d=>[d.id,d.data()]));
  streams.set(feedName,set);
  requestsById=new Map();
  for(const entries of streams.values())for(const [id,p] of entries)requestsById.set(id,p);
  syncPrayed();
- syncTotals();
  drawList();
 }
 function watchFeed(){
@@ -395,11 +362,10 @@ function handleClick(e){
 export function unmountPrayer(){
  session++;
  for(const fn of cleanup){try{fn();}catch{}}
- for(const stop of totalListeners.values()){try{stop();}catch{}}
  for(const stop of ownPrayerListeners.values()){try{stop();}catch{}}
  if(prayerRefreshTimer!==null){clearInterval(prayerRefreshTimer);prayerRefreshTimer=null;}
  cleanup=[];requestsById=new Map();prayed=new Map();loaded=new Set();errors=[];
- totalListeners=new Map();ownPrayerListeners=new Map();prayerTotals=new Map();selectedPrayerId="";
+ ownPrayerListeners=new Map();selectedPrayerId="";
  currentRoot=null;currentUser=null;currentProfile=null;activeEdit=null;busy=false;
 }
 export function mountPrayer(root,user,profile){
