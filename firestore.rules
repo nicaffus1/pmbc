@@ -840,11 +840,11 @@ service cloud.firestore {
         && request.resource.data.roles is list
         && request.resource.data.roles.size() <= 100
         && ((!('requestId' in request.resource.data) && !('requestedRoles' in request.resource.data)) ||
-          (request.resource.data.requestId is string && request.resource.data.requestId.matches('^[a-f0-9-]{36}
-      allow delete: if approvedMember() && request.auth.uid == uid;
-    }
-    )
-          && request.resource.data.requestedRoles is list && request.resource.data.requestedRoles.size() > 0
+          (request.resource.data.keys().hasAll(['requestId','requestedRoles'])
+          && request.resource.data.requestId is string
+          && request.resource.data.requestId.matches('^[a-f0-9-]{36}$')
+          && request.resource.data.requestedRoles is list
+          && request.resource.data.requestedRoles.size() > 0
           && request.resource.data.requestedRoles.size() <= 100
           && request.resource.data.roles.hasAll(request.resource.data.requestedRoles)));
       allow delete: if approvedMember() && request.auth.uid == uid;
