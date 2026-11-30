@@ -255,13 +255,23 @@ function accountPage() {
  </div>`;
 }
 function connect() {
- const visit = '<a class="feature-link" href="#visitor"><div><strong>Plan Your Visit</strong><span>Welcome information for guests</span></div><b class="arrow">›</b></a>';
- const resources = '<a class="feature-link" href="#missions"><div><strong>Missions &amp; Missionaries</strong><span>Updates from supported ministries</span></div><b class="arrow">›</b></a><a class="feature-link" href="#studies"><div><strong>Bible Study &amp; Discipleship</strong><span>Scripture, studies and spiritual growth</span></div><b class="arrow">›</b></a>';
- return `<h1>Connect</h1><p class="muted">Grow in faith, care for one another and get involved in church life.</p>
- ${isApproved()?'<a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Classes, youth and other ministries</span></div><b class="arrow">›</b></a>':''}
- ${resources}
- ${visit}
- ${!isApproved()?'<a class="feature-link" href="#account">'+(user?"View membership status":"Member sign in")+'</a>':''}`;
+ const icons={
+  groups:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+  bible:'<path d="M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/>',
+  missions:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  church:'<path d="M12 2v6m-3-3h6M3 21v-9l9-6 9 6v9H3Zm6 0v-6h6v6"/>',
+  account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>'
+ };
+ const row=(name,label,href)=>'<a class="more-menu-row" href="'+href+'"><svg class="more-menu-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg><strong>'+label+'</strong><span aria-hidden="true">›</span></a>';
+ return '<div class="compact-more compact-connect"><h1>Connect</h1>'+
+ '<section class="card more-menu-group"><h2>Faith &amp; Fellowship</h2>'+
+ (isApproved()?row("groups","Ministry Groups","#groups"):"")+
+ row("bible","Bible Study &amp; Discipleship","#studies")+
+ row("missions","Missions &amp; Missionaries","#missions")+'</section>'+
+ '<section class="card more-menu-group"><h2>Get Connected</h2>'+
+ row("church","Plan Your Visit","#visitor")+
+ (!isApproved()?row("account",user?"View Membership Status":"Member Sign In","#account"):"")+
+ '</section></div>';
 }
 function more() {
  const paths={
