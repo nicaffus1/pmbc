@@ -587,7 +587,7 @@ html.dark-mode{color-scheme:dark;background:#0b1420;color:#e3edf5}
 
 /* Serve — refreshed mobile-friendly volunteer workspace. */
 #serve-root>.eyebrow{display:block;margin:0 0 7px;font-size:11px;letter-spacing:.09em}
-#serve-root>h1{font-size:30px;line-height:1.2;letter-spacing:-.025em;margin:0 0 8px}
+#serve-root>h1{margin:5px 0 12px}
 #serve-root>.serve-intro{font-size:14px;line-height:1.6;margin:0 0 26px}
 #serve-root .serve-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 13px}
 #serve-root .serve-heading h2{margin:0;font-size:19px;letter-spacing:-.01em}
