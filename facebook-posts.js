@@ -15,12 +15,12 @@ function postCard(post){
  if(!raw&&!photos.length)return "";
  const url=typeof post.url==="string"&&/^https:\/\/(?:www\.|m\.)?facebook\.com\//.test(post.url)?post.url:PAGE;
  return '<article class="facebook-post-card">'+
-  '<div class="facebook-post-meta"><strong>Providence Missionary Baptist Church</strong><time>'+escapeHTML(date)+'</time></div>'+
+  '<details class="home-facebook-post"><summary><span class="home-post-preview">'+(photos.length?'<img class="home-post-thumb" loading="lazy" decoding="async" alt="" src="'+escapeHTML(photos[0])+'">':"")+'<span class="home-post-copy"><time>'+escapeHTML(date)+'</time><strong>'+escapeHTML(raw||"Church photo update")+'</strong></span><span class="home-post-arrow" aria-hidden="true">›</span></span></summary>'+
   (raw?'<p>'+escapeHTML(raw)+'</p>':"")+
   (photos.length?'<div class="facebook-post-photos">'+photos.map(src=>
    '<img loading="lazy" decoding="async" alt="Photo shared by the church on Facebook" src="'+escapeHTML(src)+'">').join("")+'</div>':"")+
   '<a href="'+escapeHTML(url)+'" target="_blank" rel="noopener noreferrer">View original post ↗</a>'+
-  '</article>';
+  '</details></article>';
 }
 function show(data){
  const box=document.querySelector("#facebook-post-list");
