@@ -47,11 +47,10 @@ function formatBeginningDate(date){const d=new Date(date+"T12:00:00Z");return Nu
 function escapeRequestText(text){return esc(text).replace(/\n/g,"<br>");}
 
 function baseScreen(){
- return `<span class="eyebrow">PMBC Community</span><h1>Prayer List</h1>
- <p class="muted">Tap a request for more details. Check the circle to record a prayer; it becomes available again after one hour.</p>
+ return `<h1>Prayer</h1>
  <div id="prayerNotice" class="notice" hidden></div>
  <details class="card prayer-composer" id="prayerComposer">
-   <summary>+ Submit a Prayer Request</summary>
+   <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Add Prayer Request</strong></summary>
    <form id="prayerForm" class="stack">
      <label for="prayerSubject">Name of person to pray for</label>
      <input class="field" id="prayerSubject" name="subjectName" minlength="2" maxlength="80" required placeholder="Enter a name">
@@ -82,9 +81,10 @@ function baseScreen(){
      </div>
    </form>
  </details>
- <section aria-label="Church prayer list">
-   <h2>Church Prayer List</h2>
-   <p class="prayer-list-guidance">A checkmark means you prayed within the past hour. You can record another prayer after one hour.</p>
+ <div class="prayer-quick-links"><a href="#answered" class="prayer-answered-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg><strong>Answered Prayers</strong><span aria-hidden="true">›</span></a></div>
+ <section class="card prayer-list-group" aria-label="Church prayer list">
+   <div class="prayer-list-heading"><h2>Prayer List</h2><small id="activePrayerCount"></small></div>
+   <p class="prayer-list-guidance">Tap a name for details. Tap the circle when you pray (resets hourly).</p>
    <div id="prayerList" aria-live="polite"><p class="muted">Loading requests…</p></div>
  </section>
  <section id="prayerDetail" aria-live="polite"></section>`;
@@ -109,6 +109,7 @@ function drawList(){
    return;
  }
  const visible=activeRequests();
+ const count=currentRoot.querySelector("#activePrayerCount");if(count)count.textContent=visible.length+" active";
  if(!visible.some(([id])=>id===selectedPrayerId))selectedPrayerId="";
  if(visible.length===0){
    list.innerHTML='<div class="notice">There are no active prayer requests yet.</div>';
