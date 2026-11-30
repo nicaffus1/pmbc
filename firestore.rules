@@ -816,7 +816,7 @@ service cloud.firestore {
       }
       function eligibleClaim() {
         return approvedMember() && exists(regularRole(id))
-          && get(regularRole(id)).data.uid != request.auth.uid
+          && get(regularRole(id)).data.uid != '' && get(regularRole(id)).data.uid != request.auth.uid
           && exists(rosterBackupPath(id))
           && request.auth.uid in get(rosterBackupPath(id)).data.uids
           && resource.data.unavailable == true && resource.data.substituteUid == ''
@@ -828,6 +828,7 @@ service cloud.firestore {
       }
       function validManagerAssignment() {
         return rosterManager(id)
+          && (isAdmin() || (exists(sundayWeekPath(date,id)) && request.resource.data.unavailable == resource.data.unavailable))
           && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName)
           && (request.resource.data.substituteUid == '' || !exists(regularRole(id))
             || get(regularRole(id)).data.uid == ''
@@ -854,7 +855,7 @@ service cloud.firestore {
         && request.resource.data.get('leaderUids', []).size() <= 20
         && request.resource.data.get('names', {}) is map
         && request.resource.data.get('names', {}).size() <= 100
-        && (!exists(regularRole(role)) || !(get(regularRole(role)).data.uid in request.resource.data.uids));
+        && (!existsAfter(regularRole(role)) || !(getAfter(regularRole(role)).data.uid in request.resource.data.uids));
     }
     function sundayWeekPath(date, role) {
       return /databases/$(database)/documents/sundayWeeks/$(date)/roles/$(role);
