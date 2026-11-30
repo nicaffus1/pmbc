@@ -119,11 +119,11 @@ function drawList(){
    const waiting=cooldownRemaining(id)>0;
    return `<div class="prayer-list-row ${id===selectedPrayerId?"selected":""}">
      <button class="prayer-person" type="button" data-select-prayer="${esc(id)}"
-       aria-pressed="${id===selectedPrayerId?"true":"false"}">
+       aria-expanded="${id===selectedPrayerId?"true":"false"}">
        <span class="prayer-person-name">${esc(prayerName(p))}</span>
        ${p.visibility==="leadership"?'<span class="pill warning">Private</span>':""}
-       <span class="prayer-request-preview">${esc(p.text||"")}</span>
-       <span class="prayer-person-arrow" aria-hidden="true">›</span>
+       ${id===selectedPrayerId?"":`<span class="prayer-request-preview">${esc(p.text||"")}</span>`}
+       <span class="prayer-person-arrow" aria-hidden="true">${id===selectedPrayerId?"⌄":"›"}</span>
      </button>
      <button class="prayer-check ${waiting?"prayed":""}" type="button" data-prayed="${esc(id)}"
        aria-label="${waiting?"Prayer recorded; available again in one hour for":"I prayed for"} ${esc(prayerName(p))}"
@@ -138,12 +138,12 @@ function drawList(){
  const p=requestsById.get(selectedPrayerId);
  if(!p){details.innerHTML="";return;}
  const canEdit=p.authorId===currentUser.uid||canModerate(p);
- details.innerHTML=`<article class="card prayer-selected-detail">
-   <div class="row"><h2>${esc(prayerName(p))}</h2>
-     <span class="pill ${p.visibility==="leadership"?"warning":""}">${p.visibility==="leadership"?"Private":"Church Members"}</span></div>
-   <p class="section-note">${esc(p.beginDate?formatBeginningDate(p.beginDate):formatDate(p.createdAt))} · ${esc(p.category||"Uncategorized")}${canEdit?" · Posted by "+esc(p.authorName):""}</p>
+ details.innerHTML=`<article class="prayer-selected-detail">
    <p class="prayer-body">${escapeRequestText(p.text)}</p>
-   ${canEdit?`<button class="button outline" type="button" data-edit-prayer="${esc(selectedPrayerId)}">Edit / Answer / Remove Request</button>`:""}
+   <div class="prayer-detail-footer">
+     <small class="prayer-detail-meta">${esc(p.beginDate?formatBeginningDate(p.beginDate):formatDate(p.createdAt))}${p.category&&p.category!=="Uncategorized"?" · "+esc(p.category):""}</small>
+     ${canEdit?`<button class="button outline prayer-edit-compact" type="button" data-edit-prayer="${esc(selectedPrayerId)}" aria-label="Edit, answer or remove prayer request">Manage</button>`:""}
+   </div>
  </article>`;
  list.querySelector(".prayer-list-row.selected")?.append(details.firstElementChild);
 }
