@@ -12,7 +12,7 @@ import { mountCareBoard, unmountCareBoard } from "./care-board.js";
 import { mountServe, unmountServe } from "./serve.js";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
 import { mountNotifications, unmountNotifications } from "./notifications.js?v=103";
-import { mountVideos, unmountVideos } from "./videos.js";
+import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js";
 import {
@@ -208,9 +208,8 @@ function notifications(){
  return '<div id="notifications-root"></div>';
 }
 function videos(){
- return `<div class="videos-page"><span class="eyebrow">Sermons &amp; Messages</span><h1>Sermons</h1>
- <p class="muted">Listen to recent messages and find teachings by topic. The church website also has sermon notes and Scripture references.</p>
-  <a class="sermon-website-link" href="https://www.providence.center/sermons/enduring-faith" target="_blank" rel="noopener noreferrer">Explore sermons on our church website ↗</a>
+ return `<div class="videos-page compact-sermons"><h1>Sermons</h1>
+  <a class="card sermon-external-row" href="https://www.providence.center/sermons/enduring-faith" target="_blank" rel="noopener noreferrer"><strong>Sermon Notes &amp; Resources</strong><span aria-hidden="true">↗</span></a>
  <div id="videos-page-list"><p class="muted">Loading sermons…</p></div></div>`;
 }
 function form() {
