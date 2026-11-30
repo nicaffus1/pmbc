@@ -4,30 +4,41 @@ import { collection, doc, getDocs, onSnapshot, setDoc, runTransaction, query, wh
 const defaultRoles=[["adult","Adult"],["young-adult","Young Adult"],["teen","Teen"],["primary","Primary"],["tiny-tots","Tiny Tots"],["superintendent","Devotion / Superintendent"],["piano","Piano Player"],["song","Song Leader"],["sound","Sound Tech"],["special","Special Music"],["scripture","Closing Scripture"]];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey=d=>d.toISOString().slice(0,10);
-function nextService(weekday=0){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const get=t=>p.find(x=>x.type===t).value;const d=new Date(get("year")+"-"+get("month")+"-"+get("day")+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7+weekday-d.getUTCDay())%7);return dateKey(d);}
-function rosterDefinitions(template){
+export function nextService(weekday=0){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const get=t=>p.find(x=>x.type===t).value;const d=new Date(get("year")+"-"+get("month")+"-"+get("day")+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7+weekday-d.getUTCDay())%7);return dateKey(d);}
+export function rosterDefinitions(template){
  const defaults=new Map(defaultRoles.map(([id,label],i)=>[id,{id,label,group:i<5?"school":"worship",start:"",end:"",order:i}]));
  defaults.set("wed-teacher",{id:"wed-teacher",label:"Teacher",group:"teachers",start:"",end:"",order:0});
  defaults.set("wed-meal",{id:"wed-meal",label:"Meal Provider",group:"meals",start:"",end:"",order:1});
  for(const [id,data] of template)defaults.set(id,{id,...data});
  return [...defaults.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));
 }
-const preferenceGroups=[["school","Sunday School"],["worship","Sunday Worship"],["teachers","Wednesday Teachers"],["meals","Wednesday Meal Providers"]];
+export const preferenceGroups=[["school","Sunday School"],["worship","Sunday Worship"],["teachers","Wednesday Teachers"],["meals","Wednesday Meal Providers"]];
 export function mountSubstitutePreferences(root,user,profile){
  if(!root||!user||profile?.status!=="approved")return ()=>{};
- let disposed=false,template=null,selected=null,approved=new Set(),approvalReady=false,busy=false,message="";
+ let disposed=false,template=null,saved=null,draft=null,approved=new Set(),approvalReady=false,busy=false,message="",dirty=false;
  const ref=doc(db,"substitutePreferences",user.uid);
  const render=()=>{
   if(disposed||!root.isConnected)return;
-  if(!template||selected===null||!approvalReady){root.innerHTML='<p class="section-note">'+esc(message||"Loading substitute preferences…")+'</p>';return;}
+  if(!template||draft===null||!approvalReady){root.innerHTML='<p class="section-note">'+esc(message||"Loading substitute preferences…")+'</p>';return;}
   const roles=rosterDefinitions(template).filter(p=>{const d=nextService(["teachers","meals"].includes(p.group)?3:0);return (!p.start||p.start<=d)&&(!p.end||d<p.end);});
-  root.innerHTML='<p class="section-note">Choose positions you would be willing to cover. Administrators can approve you for direct substitute acceptance. These preferences apply to future services, not just one week.</p>'+preferenceGroups.map(([group,label])=>'<h3>'+label+'</h3>'+roles.filter(p=>p.group===group).map(p=>'<label class="sub-preference-row"><span><strong>'+esc(p.label)+'</strong>'+(approved.has(p.id)?'<small>Approved substitute</small>':selected.includes(p.id)?'<small>Willing to serve · awaiting approval</small>':"")+'</span><input type="checkbox" role="switch" data-pref-role="'+esc(p.id)+'" '+(selected.includes(p.id)?"checked":"")+' '+(busy?"disabled":"")+'></label>').join("")).join("")+'<p class="section-note" role="status">'+esc(message)+'</p>';
+  root.innerHTML='<p class="section-note">Choose positions you would be willing to cover, then save your requests. Administrators approve direct substitute acceptance.</p>'+preferenceGroups.map(([group,label])=>'<h3>'+label+'</h3>'+roles.filter(p=>p.group===group).map(p=>'<label class="sub-preference-row"><span><strong>'+esc(p.label)+'</strong>'+(approved.has(p.id)?'<small>Approved substitute</small>':draft.has(p.id)?'<small>'+(saved.has(p.id)?"Awaiting approval":"Not yet saved")+'</small>':"")+'</span><input type="checkbox" role="switch" data-pref-role="'+esc(p.id)+'" '+(draft.has(p.id)?"checked":"")+' '+(busy?"disabled":"")+'></label>').join("")).join("")+'<button type="button" class="button" data-save-preferences '+(busy||!dirty?"disabled":"")+'>Save substitute requests</button><p class="section-note" role="status">'+esc(message)+'</p>';
  };
- const stops=[onSnapshot(collection(db,"sundayTemplate"),snap=>{template=new Map(snap.docs.map(d=>[d.id,d.data()]));render();},()=>{message="Could not load service positions.";render();}),onSnapshot(ref,snap=>{selected=snap.exists()?snap.data().roles||[]:null;if(selected===null){selected=[]; // Existing approvals are displayed separately; do not silently opt people in.
- }render();},()=>{message="Could not load preferences.";render();}),onSnapshot(query(collection(db,"sundayBackups"),where("uids","array-contains",user.uid)),snap=>{approved=new Set(snap.docs.map(d=>d.id));approvalReady=true;render();},()=>{message="Could not load substitute approvals.";render();})];
- const change=async e=>{const id=e.target.dataset.prefRole;if(!id||busy||selected===null)return;const on=e.target.checked;busy=true;message="Saving…";render();try{await runTransaction(db,async tx=>{const snap=await tx.get(ref);const roles=new Set(snap.exists()?snap.data().roles||[]:[]);if(on)roles.add(id);else roles.delete(id);tx.set(ref,{roles:[...roles]});});message=on?"Preference saved.":"Preference removed."; }catch(err){message="Unable to save: "+(err.code||err.message);}finally{busy=false;render();}};
- root.addEventListener("change",change);
- return ()=>{disposed=true;stops.forEach(stop=>stop());root.removeEventListener("change",change);};
+ const stops=[onSnapshot(collection(db,"sundayTemplate"),snap=>{template=new Map(snap.docs.map(d=>[d.id,d.data()]));render();},()=>{message="Could not load service positions.";render();}),onSnapshot(ref,snap=>{saved=new Set(snap.data()?.roles||[]);if(!dirty&&!busy||draft===null)draft=new Set(saved);render();},()=>{message="Could not load preferences.";render();}),onSnapshot(query(collection(db,"sundayBackups"),where("uids","array-contains",user.uid)),snap=>{approved=new Set(snap.docs.map(d=>d.id));approvalReady=true;render();},()=>{message="Could not load substitute approvals.";render();})];
+ const change=e=>{const id=e.target.dataset.prefRole;if(!id||busy||!draft)return;if(e.target.checked)draft.add(id);else draft.delete(id);dirty=draft.size!==saved.size||[...draft].some(id=>!saved.has(id));message=dirty?"Unsaved changes.":"";render();};
+ const click=async e=>{
+  if(!e.target.closest("[data-save-preferences]")||busy||!dirty)return;
+  const desired=[...draft],requestId=crypto.randomUUID();busy=true;message="Saving…";render();
+  try{
+   const added=await runTransaction(db,async tx=>{const snap=await tx.get(ref),before=new Set(snap.data()?.roles||[]);const added=desired.filter(id=>!before.has(id));tx.set(ref,{roles:desired,...(added.length?{requestId,requestedRoles:added}:{})});return added;});
+   saved=new Set(desired);draft=new Set(desired);dirty=false;message="Preferences saved.";
+   if(added.length){
+    try{const token=await user.getIdToken();let offset=0;for(let i=0;i<20;i++){const response=await fetch(PUSH_SENDER_URL.replace(/\/$/,"")+"/substitute-request",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({requestId,offset})});const report=await response.json();if(!response.ok)throw Error(report.error||"Alert unavailable");if(report.done||report.nextOffset==null)break;offset=report.nextOffset;}message="Preferences saved. Administrators notified.";}catch(err){message="Preferences saved. Administrator alert could not be confirmed; your requests are in Members & Groups.";}
+   }
+  }catch(err){message="Unable to save: "+(err.code||err.message);}
+  finally{busy=false;render();}
+ };
+ root.addEventListener("change",change);root.addEventListener("click",click);
+ return ()=>{disposed=true;stops.forEach(stop=>stop());root.removeEventListener("change",change);root.removeEventListener("click",click);};
 }
 export function mountSundayRoster(root,user,profile){
  if(!root)return ()=>{};

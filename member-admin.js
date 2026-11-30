@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
+import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roster.js?v=101";
 import { sendPhonePush } from "./notifications.js?v=members1";
-import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const pagePermissions=[["prayer","Prayer & Answered Prayers"],["missions","Missions"],["studies","Bible Study & Discipleship"],["bulletin","Sunday Bulletin"],["sermons","Sermons"],["groups","Ministry Groups"],["hymns","Digital Hymnal"]];
 function option(value, label) { return new Option(label, value); }
@@ -13,18 +14,23 @@ export async function mountMembers(root) {
  const picker = root.querySelector("#group-members");
  const form = root.querySelector("#compose-member");
  const name = root.querySelector("#group-name");
- let members, groups;
+ let members, groups, preferences=new Map(), approvals=new Map(), roles=[];
+ const substituteBox=root.querySelector("#substitute-permission-options"), pendingBox=root.querySelector("#substitute-pending");
+ const pendingFor=id=>roles.filter(r=>(preferences.get(id)||[]).includes(r.id)&&!(approvals.get(r.id)||[]).includes(id));
+ function drawSubstitutes(){const id=member.value;substituteBox.replaceChildren();for(const [group,label] of preferenceGroups){const entries=roles.filter(r=>r.group===group);if(!entries.length)continue;const h=document.createElement("h3");h.textContent=label;substituteBox.append(h);for(const r of entries){const row=document.createElement("label"),box=document.createElement("input"),span=document.createElement("span");box.type="checkbox";box.value=r.id;box.checked=(approvals.get(r.id)||[]).includes(id);box.disabled=!members?.has(id);span.textContent=r.label; if((preferences.get(id)||[]).includes(r.id)&&!box.checked){const small=document.createElement("small");small.textContent=" · Requested";span.append(small);}row.append(box,span);substituteBox.append(row);}}root.querySelector("#save-substitute-permissions").disabled=!members?.has(id);}
+ function drawPending(){pendingBox.replaceChildren();let count=0;for(const [id,p] of members){const pending=pendingFor(id);if(!pending.length)continue;count+=pending.length;const b=document.createElement("button");b.type="button";b.className="button outline";b.textContent=(p.displayName||p.email)+" · "+pending.length+" requested";b.onclick=()=>{member.value=id;member.onchange();root.querySelector("#substitute-permission-editor").open=true;root.querySelector("#substitute-permission-editor").scrollIntoView({block:"start",behavior:"smooth"});};pendingBox.append(b);}root.querySelector("#substitute-pending-count").textContent=count+" pending substitute approvals";}
  const directory=root.querySelector("#member-directory-list"),search=root.querySelector("#member-directory-search"),permissionBox=root.querySelector("#page-permission-options");
  function selectMember(id,compose=false,push=false){member.value=id;member.onchange();if(compose){form.elements.target.value="member";form.elements.push.checked=push;form.scrollIntoView({behavior:"smooth",block:"start"});form.elements.subject.focus();}else {root.querySelector(".page-permission-editor").open=true;member.scrollIntoView({behavior:"smooth",block:"center"});}}
  function drawDirectory(){if(!members)return;directory.replaceChildren();const q=search.value.trim().toLowerCase();for(const [id,p] of members){if(![p.displayName,p.email].join(" ").toLowerCase().includes(q))continue;const row=document.createElement("article");row.className="directory-admin-row";const n=document.createElement("strong"),email=document.createElement("small"),actions=document.createElement("div");n.textContent=(p.displayName||p.email||id)+(p.role==="admin"?" · Admin":"");email.textContent=p.email||"No email";actions.className="directory-admin-actions";for(const [label,action] of [["Message",()=>selectMember(id,true,false)],["Notify",()=>selectMember(id,true,true)],["Permissions",()=>selectMember(id)]]){const b=document.createElement("button");b.type="button";b.className="button outline";b.textContent=label;b.onclick=action;actions.append(b);}if(p.email){const a=document.createElement("a");a.className="button outline";a.href="mailto:"+encodeURIComponent(p.email).replace(/%40/g,"@");a.textContent="Email";actions.append(a);}row.append(n,email,actions);directory.append(row);}if(!directory.children.length)directory.textContent="No matching members.";}
  search.oninput=drawDirectory;
- member.onchange=()=>{const p=members?.get(member.value);permissionBox.replaceChildren();for(const [key,label] of pagePermissions){const row=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.value=key;box.checked=p?.role==="admin"||!!p?.pagePermissions?.includes(key);box.disabled=!p||p.role==="admin";row.append(box," "+label);permissionBox.append(row);}root.querySelector("#save-page-permissions").disabled=!p||p.role==="admin";};
+ member.onchange=()=>{const p=members?.get(member.value);permissionBox.replaceChildren();for(const [key,label] of pagePermissions){const row=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.value=key;box.checked=p?.role==="admin"||!!p?.pagePermissions?.includes(key);box.disabled=!p||p.role==="admin";row.append(box," "+label);permissionBox.append(row);}root.querySelector("#save-page-permissions").disabled=!p||p.role==="admin";drawSubstitutes();};
  const rosterList=root.querySelector("#all-roster-members"), rosterName=root.querySelector("#new-roster-name");
  async function refresh() {
-  const [people, lists, manual] = await Promise.all([
+  const [people, lists, manual, prefs, backups, templates] = await Promise.all([
    getDocs(query(collection(db,"users"),where("status","==","approved"))),
-   getDocs(collection(db,"contactGroups")), getDocs(collection(db,"rosterMembers"))
+   getDocs(collection(db,"contactGroups")), getDocs(collection(db,"rosterMembers")),getDocs(collection(db,"substitutePreferences")),getDocs(collection(db,"sundayBackups")),getDocs(collection(db,"sundayTemplate"))
   ]);
+  preferences=new Map(prefs.docs.map(d=>[d.id,d.data().roles||[]]));approvals=new Map(backups.docs.map(d=>[d.id,d.data().uids||[]]));roles=rosterDefinitions(new Map(templates.docs.map(d=>[d.id,d.data()]))).filter(r=>{const date=nextService(["teachers","meals"].includes(r.group)?3:0);return (!r.start||r.start<=date)&&(!r.end||date<r.end);});
   members = new Map(people.docs.map(d=>[d.id,d.data()]).sort((a,b)=>(a[1].displayName||"").localeCompare(b[1].displayName||"")));
   groups = new Map(lists.docs.map(d=>[d.id,d.data()]).sort((a,b)=>a[1].name.localeCompare(b[1].name)));
   member.replaceChildren(option("","Choose a member"));
@@ -43,7 +49,7 @@ export async function mountMembers(root) {
   const entries=[...members].map(([id,p])=>({name:p.displayName||p.email||id,detail:p.email||"Registered account"})).concat(manual.docs.map(d=>({name:d.data().name,detail:"No app account"}))).sort((a,b)=>a.name.localeCompare(b.name));
   for(const p of entries){const row=document.createElement("p"), label=document.createElement("strong"), detail=document.createElement("small");label.textContent=p.name;detail.textContent=p.detail;row.append(label,document.createElement("br"),detail);rosterList.append(row);}
   root.querySelector("#all-roster-count").textContent=entries.length+" scheduling members";
-  group.onchange();member.onchange();drawDirectory();
+  group.onchange();member.onchange();drawDirectory();drawPending();
  }
  group.onchange=()=>{
   const current=groups.get(group.value);
@@ -58,6 +64,7 @@ export async function mountMembers(root) {
   finally{controls.disabled=false;}
  }
  root.querySelector("#save-page-permissions").onclick=()=>run(async()=>{const id=member.value,p=members.get(id);if(!p||p.role==="admin")throw Error("Choose a non-administrator member.");const permissions=Array.from(permissionBox.querySelectorAll("input:checked"),b=>b.value);await setDoc(doc(db,"users",id),{pagePermissions:permissions},{merge:true});await refresh();member.value=id;member.onchange();feedback.textContent="Page permissions saved. Member may need to reopen the app.";});
+ root.querySelector("#save-substitute-permissions").onclick=()=>run(async()=>{const id=member.value;if(!members.has(id))throw Error("Choose a member.");const boxes=[...substituteBox.querySelectorAll("input")];const changes=boxes.filter(b=>b.checked!==(approvals.get(b.value)||[]).includes(id));if(changes.length)await runTransaction(db,async tx=>{const records=await Promise.all(changes.map(b=>tx.get(doc(db,"sundayBackups",b.value))));changes.forEach((b,i)=>{const uids=new Set(records[i].data()?.uids||[]);if(b.checked)uids.add(id);else uids.delete(id);if(uids.size>100)throw Error("Too many approved substitutes for this position.");tx.set(doc(db,"sundayBackups",b.value),{uids:[...uids]});});});await refresh();member.value=id;member.onchange();feedback.textContent="Substitute permissions saved.";});
  root.querySelector("#add-roster-member").onclick=()=>run(async()=>{
   const name=rosterName.value.trim();
   if(!name||name.length>80)throw Error("Enter a name (up to 80 characters).");
@@ -114,8 +121,8 @@ export async function mountMembers(root) {
 
 export function membersPage(){
  return `<h1>Members &amp; Groups</h1><div id="members-admin"><p role="status" aria-live="polite"></p><fieldset disabled>
- <section class="card"><h2>Member Directory</h2><p id="roster-count"></p><input class="field" id="member-directory-search" type="search" placeholder="Search name or email" aria-label="Search member directory"><div id="member-directory-list"></div><label>Approved members<select class="field" id="member-choice"></select></label>
- <details class="page-permission-editor"><summary>Assign page permissions</summary><p class="section-note">Editors can manage only their assigned pages. Prayer editors cannot access other members’ leadership-only requests.</p><div id="page-permission-options"></div><button type="button" class="button" id="save-page-permissions">Save permissions</button></details><button type="button" class="button outline" id="remove-member">Remove member access</button></section>
+ <section class="card"><h2>Member Directory</h2><p id="roster-count"></p><input class="field" id="member-directory-search" type="search" placeholder="Search name or email" aria-label="Search member directory"><div id="member-directory-list"></div><p id="substitute-pending-count" class="section-note"></p><div id="substitute-pending"></div><label>Approved members<select class="field" id="member-choice"></select></label>
+ <details class="page-permission-editor"><summary>Assign page permissions</summary><p class="section-note">Editors can manage only their assigned pages. Prayer editors cannot access other members’ leadership-only requests.</p><div id="page-permission-options"></div><button type="button" class="button" id="save-page-permissions">Save permissions</button></details><details class="page-permission-editor" id="substitute-permission-editor"><summary>Approved substitute positions</summary><p class="section-note">Approve or revoke positions for the selected member. Requested positions are marked below.</p><div id="substitute-permission-options"></div><button type="button" class="button" id="save-substitute-permissions">Save substitute permissions</button></details><button type="button" class="button outline" id="remove-member">Remove member access</button></section>
  <section class="card"><h2>Scheduling Members</h2><p class="muted">Registered members and members without an app account. All can be assigned to Sunday positions; only registered members can receive app messages.</p><p id="all-roster-count"></p><label>Add a member without email<input class="field" id="new-roster-name" maxlength="80" placeholder="Full name"></label><button type="button" class="button" id="add-roster-member">Add member</button><details><summary>View all scheduling members</summary><div id="all-roster-members"></div></details></section>
  <section class="card"><h2>Groups</h2><label>Saved group<select class="field" id="group-choice"></select></label>
  <details><summary>Create or edit a group</summary><label>Group name<input class="field" id="group-name" maxlength="80"></label><div id="group-members"></div><button class="button" id="save-group">Save group</button></details></section>
