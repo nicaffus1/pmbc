@@ -1,4 +1,4 @@
-import { mountSundayRoster } from "./sunday-roster.js";
+import { mountSundayRoster } from "./sunday-roster.js?v=99";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 let stopSundayRoster=()=>{}, helpMounted=false;
 // PMBC Serve — ministry positions and member opt-in, backed by Firestore.
