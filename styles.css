@@ -476,7 +476,9 @@ html.dark-mode{color-scheme:dark;background:#0b1420;color:#e3edf5}
 .sermon-archive p{font-size:13px;line-height:1.5;margin:0 0 12px}
 .dark-mode .sermon-archive{background:#192a3c;border-color:#344b5e}
 
-.prayer-list-row > .prayer-selected-detail{flex:0 0 100%;box-sizing:border-box;margin:0;border:0;border-top:1px solid #e0eaf0;border-radius:0;padding:14px 16px;background:#f9fcfd}\n.dark-mode .prayer-list-row > .prayer-selected-detail{border-color:#385367;background:#1b3140}\n
+.prayer-list-row > .prayer-selected-detail{flex:0 0 100%;box-sizing:border-box;margin:0;border:0;border-top:1px solid #e0eaf0;border-radius:0;padding:14px 16px;background:#f9fcfd}
+.dark-mode .prayer-list-row > .prayer-selected-detail{border-color:#385367;background:#1b3140}
+
 /* Sermon manager, topical browsing and curated playlists. */
 .sermon-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
 .sermon-filters label{font-size:12px;font-weight:700;display:flex;flex-direction:column;gap:6px}
@@ -652,3 +654,6 @@ html.dark-mode{--dark-text:#eaf3fa;--dark-secondary:#bfd0df;--dark-link:#a1e4ed;
 .dark-mode .field option{background:#122333;color:#f0f7fc}
 .dark-mode .profile{background:#243a4d;color:var(--dark-link)}
 .dark-mode .notification-filter{background:#192a3c}
+
+/* Expanded prayer requests must use the same dark surface as their selected row. */
+.dark-mode #prayer-root .prayer-list-row > .prayer-selected-detail{background:#1b3140;color:#eaf3fa;border-color:#385367}
