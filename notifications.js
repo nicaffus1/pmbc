@@ -2,7 +2,9 @@
 // Device push delivery and scheduled reminder jobs require a trusted backend.
 import { auth,db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
-import { enablePush,pushSupport } from "./push-client.js";
+import { enablePush,pushSupport,mountPushPreferences } from "./push-client.js";
+import { mountSubstitutePreferences } from "./sunday-roster.js?v=101";
+let stopPreferences=()=>{};
 import {
  collection,doc,addDoc,setDoc,onSnapshot,serverTimestamp,updateDoc,query,where
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -157,6 +159,7 @@ function checkPushSupport(){
  }).catch(()=>{});
 }
 function click(event){
+ const tab=event.target.closest("[data-notification-panel]");if(tab){const serve=tab.dataset.notificationPanel==="serve";root.querySelector("#notification-inbox-panel").hidden=serve;root.querySelector("#notification-serve-panel").hidden=!serve;root.querySelectorAll("[data-notification-panel]").forEach(b=>b.setAttribute("aria-pressed",String(b===tab)));return;}
  const filter=event.target.closest("[data-notification-filter]");if(filter){inboxFilter=filter.dataset.notificationFilter;render();return;}
  const phone=event.target.closest("[data-notification-send]");
  if(phone){sendExisting(phone.dataset.notificationSend);return;}
@@ -176,6 +179,8 @@ function click(event){
  if(go&&allowedTab(go.dataset.notificationTab))window.location.hash=go.dataset.notificationTab;
 }
 export function unmountNotifications(){
+ if(root){root.removeEventListener("click",click);root.querySelector("#notificationForm")?.removeEventListener("submit",submit);}
+ stopPreferences();stopPreferences=()=>{};
  seq++;
  for(const stop of stops){try{stop();}catch{}}
  stops=[];root=null;uid="";approved=false;admin=false;notices=new Map();reads=new Map();
@@ -192,7 +197,8 @@ export function mountNotifications(container,user,profile){
   return;
  }
  root.innerHTML='<h1>Notifications</h1>'+
-  '<p class="muted">Updates from your church, all in one place.</p>'+
+  '<section class="notification-phone-setting" id="notification-push"><label class="theme-toggle-row"><span><strong>Phone alerts</strong></span><input type="checkbox" role="switch" disabled aria-label="Phone alerts"></label><p class="section-note" role="status">Checking this device…</p></section>'+
+  '<div class="notification-page-tabs" role="group" aria-label="Notification sections"><button type="button" data-notification-panel="inbox" aria-pressed="true">Inbox</button><button type="button" data-notification-panel="serve" aria-pressed="false">Willingness to Serve</button></div><div id="notification-inbox-panel">'+
   '<div id="notificationMessage" hidden></div>'+
   (admin?'<details class="card notification-composer"><summary>+ New notification</summary>'+
    '<form class="stack" id="notificationForm">'+
@@ -214,7 +220,9 @@ export function mountNotifications(container,user,profile){
   '<div class="notification-filter" role="group" aria-label="Filter notifications">'+
   '<button type="button" class="selected" data-notification-filter="all" aria-pressed="true">All</button>'+
   '<button type="button" data-notification-filter="unread" aria-pressed="false">Unread</button></div></div>'+
-  '<div id="notification-items" aria-live="polite"><p class="muted">Loading notifications…</p></div></section>';
+  '<div id="notification-items" aria-live="polite"><p class="muted">Loading notifications…</p></div></section></div><section id="notification-serve-panel" class="card" hidden><h2>Willingness to Serve</h2><div id="substitute-preferences"></div></section>';
+ mountPushPreferences(root.querySelector("#notification-push"),user,profile);
+ stopPreferences=mountSubstitutePreferences(root.querySelector("#substitute-preferences"),user,profile);
  root.addEventListener("click",click);
  root.querySelector("#notificationForm")?.addEventListener("submit",submit);
  const token=seq;
