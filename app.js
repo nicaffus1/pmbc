@@ -12,7 +12,7 @@ import { mountServe, unmountServe } from "./serve.js";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
 import { mountNotifications, unmountNotifications } from "./notifications.js?v=members1";
 import { mountPushPreferences } from "./push-client.js";
-import { mountSubstitutePreferences } from "./sunday-roster.js?v=100";
+import { mountSubstitutePreferences } from "./sunday-roster.js?v=101";
 let stopSubstitutePreferences=()=>{};
 import { mountVideos, unmountVideos } from "./videos.js";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
