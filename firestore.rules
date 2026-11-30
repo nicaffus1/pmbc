@@ -934,6 +934,7 @@ service cloud.firestore {
         return id is string
           && id.matches('^' + month + '-(0[1-9]|[12][0-9]|3[01])_(nursery|cc)$')
           && id in resource.data.allowedSlots
+          && (!id.matches('.*_cc$') || id.matches('^' + month + '-0[1-7]_cc$'))
           && resource.data.published == true
           && request.resource.data.published == true
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots','lastChanged'])
