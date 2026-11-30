@@ -918,11 +918,14 @@ service cloud.firestore {
       }
       function validSchedule() {
         return validMonth()
-          && request.resource.data.keys().hasOnly(['published','slots','lastChanged'])
-          && request.resource.data.keys().hasAll(['published','slots'])
+          && request.resource.data.keys().hasOnly(['published','slots','lastChanged','allowedSlots'])
+          && request.resource.data.keys().hasAll(['published','slots','allowedSlots'])
           && request.resource.data.published is bool
           && request.resource.data.slots is map
-          && request.resource.data.slots.size() <= 10;
+          && request.resource.data.slots.size() <= 10
+          && request.resource.data.allowedSlots is list
+          && request.resource.data.allowedSlots.size() <= 10
+          && request.resource.data.slots.keys().hasOnly(request.resource.data.allowedSlots);
       }
       function validMemberChange() {
         let id = request.resource.data.lastChanged;
@@ -930,11 +933,12 @@ service cloud.firestore {
         let after = request.resource.data.slots;
         return id is string
           && id.matches('^' + month + '-(0[1-9]|[12][0-9]|3[01])_(nursery|cc)$')
+          && id in resource.data.allowedSlots
           && resource.data.published == true
           && request.resource.data.published == true
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots','lastChanged'])
           && after.diff(before).affectedKeys().hasOnly([id])
-          && ((! (id in before) && id in after
+          && ((!(id in before) && id in after
             && after[id].keys().hasOnly(['uid','name'])
             && after[id].uid == request.auth.uid
             && after[id].name == get(userPath(request.auth.uid)).data.displayName)
