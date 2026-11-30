@@ -5,16 +5,37 @@ const defaultRoles=[["adult","Adult"],["young-adult","Young Adult"],["teen","Tee
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey=d=>d.toISOString().slice(0,10);
 function nextService(weekday=0){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const get=t=>p.find(x=>x.type===t).value;const d=new Date(get("year")+"-"+get("month")+"-"+get("day")+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7+weekday-d.getUTCDay())%7);return dateKey(d);}
-export function mountSundayRoster(root,user,profile){
- if(!root)return ()=>{};
- const admin=profile.role==="admin";let service="Sunday", day=nextService(), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, backupReady=false, feedback="", template=new Map(), templateReady=false, templateStop=()=>{};
- const sunday=()=>nextService(service==="Wednesday"?3:0);
- const groupLabels={school:"Sunday School",worship:"Worship Service",teachers:"Teachers",meals:"Midweek Meal Providers"};
- const groups=()=>service==="Wednesday"?["teachers","meals"]:["school","worship"];
+function rosterDefinitions(template){
  const defaults=new Map(defaultRoles.map(([id,label],i)=>[id,{id,label,group:i<5?"school":"worship",start:"",end:"",order:i}]));
  defaults.set("wed-teacher",{id:"wed-teacher",label:"Teacher",group:"teachers",start:"",end:"",order:0});
  defaults.set("wed-meal",{id:"wed-meal",label:"Meal Provider",group:"meals",start:"",end:"",order:1});
- const definitions=()=>{const all=new Map(defaults);for(const [id,data] of template)all.set(id,{id,...data});return [...all.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));};
+ for(const [id,data] of template)defaults.set(id,{id,...data});
+ return [...defaults.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));
+}
+const preferenceGroups=[["school","Sunday School"],["worship","Sunday Worship"],["teachers","Wednesday Teachers"],["meals","Wednesday Meal Providers"]];
+export function mountSubstitutePreferences(root,user,profile){
+ if(!root||!user||profile?.status!=="approved")return ()=>{};
+ let disposed=false,template=null,selected=null,approved=new Set(),approvalReady=false,busy=false,message="";
+ const ref=doc(db,"substitutePreferences",user.uid);
+ const render=()=>{
+  if(disposed||!root.isConnected)return;
+  if(!template||selected===null||!approvalReady){root.innerHTML='<p class="section-note">'+esc(message||"Loading substitute preferences…")+'</p>';return;}
+  const roles=rosterDefinitions(template).filter(p=>{const d=nextService(["teachers","meals"].includes(p.group)?3:0);return (!p.start||p.start<=d)&&(!p.end||d<p.end);});
+  root.innerHTML='<p class="section-note">Choose positions you would be willing to cover. Administrators can approve you for direct substitute acceptance. These preferences apply to future services, not just one week.</p>'+preferenceGroups.map(([group,label])=>'<h3>'+label+'</h3>'+roles.filter(p=>p.group===group).map(p=>'<label class="sub-preference-row"><span><strong>'+esc(p.label)+'</strong>'+(approved.has(p.id)?'<small>Approved substitute</small>':selected.includes(p.id)?'<small>Willing to serve · awaiting approval</small>':"")+'</span><input type="checkbox" role="switch" data-pref-role="'+esc(p.id)+'" '+(selected.includes(p.id)?"checked":"")+' '+(busy?"disabled":"")+'></label>').join("")).join("")+'<p class="section-note" role="status">'+esc(message)+'</p>';
+ };
+ const stops=[onSnapshot(collection(db,"sundayTemplate"),snap=>{template=new Map(snap.docs.map(d=>[d.id,d.data()]));render();},()=>{message="Could not load service positions.";render();}),onSnapshot(ref,snap=>{selected=snap.exists()?snap.data().roles||[]:null;if(selected===null){selected=[]; // Existing approvals are displayed separately; do not silently opt people in.
+ }render();},()=>{message="Could not load preferences.";render();}),onSnapshot(query(collection(db,"sundayBackups"),where("uids","array-contains",user.uid)),snap=>{approved=new Set(snap.docs.map(d=>d.id));approvalReady=true;render();},()=>{message="Could not load substitute approvals.";render();})];
+ const change=async e=>{const id=e.target.dataset.prefRole;if(!id||busy||selected===null)return;const on=e.target.checked;busy=true;message="Saving…";render();try{await runTransaction(db,async tx=>{const snap=await tx.get(ref);const roles=new Set(snap.exists()?snap.data().roles||[]:[]);if(on)roles.add(id);else roles.delete(id);tx.set(ref,{roles:[...roles]});});message=on?"Preference saved.":"Preference removed."; }catch(err){message="Unable to save: "+(err.code||err.message);}finally{busy=false;render();}};
+ root.addEventListener("change",change);
+ return ()=>{disposed=true;stops.forEach(stop=>stop());root.removeEventListener("change",change);};
+}
+export function mountSundayRoster(root,user,profile){
+ if(!root)return ()=>{};
+ const admin=profile.role==="admin";let service="Sunday", day=nextService(), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, backupReady=false, preferences=new Map(), preferenceStop=()=>{}, feedback="", template=new Map(), templateReady=false, templateStop=()=>{};
+ const sunday=()=>nextService(service==="Wednesday"?3:0);
+ const groupLabels={school:"Sunday School",worship:"Worship Service",teachers:"Teachers",meals:"Midweek Meal Providers"};
+ const groups=()=>service==="Wednesday"?["teachers","meals"]:["school","worship"];
+ const definitions=()=>rosterDefinitions(template);
  const activeRoles=date=>definitions().filter(p=>groups().includes(p.group)&&(!p.start||p.start<=date)&&(!p.end||date<p.end));
  const templateRef=id=>doc(db,"sundayTemplate",id);
  function templateUI(){
@@ -46,8 +67,8 @@ export function mountSundayRoster(root,user,profile){
  function backupUI(id,uid){
   if(!admin)return "";
   const selected=new Set(backups.get(id)||[]);
-  const registered=members.filter(m=>!m.id.startsWith("roster:"));
-  return '<details data-backup-panel="'+id+'" class="roster-backups"><summary>Approved Substitutes ('+selected.size+')</summary><p class="muted">Approved substitutes are notified when a position opens and may accept directly. First acceptance fills the position. Phone alerts require enabled notifications.</p>'+registered.map(m=>'<label style="display:block"><input type="checkbox" data-backup-role="'+id+'" value="'+esc(m.id)+'" '+(selected.has(m.id)?"checked":"")+' '+(busy?"disabled":"")+'>'+esc(m.name)+'</label>').join("")+'<button type="button" data-save-backups="'+id+'" '+(busy?"disabled":"")+'>Save approved substitutes</button></details>'+(!uid&&day>=sunday()?'<button type="button" data-broadcast="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">Notify all members of opening</button>':"");
+  const registered=members.filter(m=>!m.id.startsWith("roster:")).sort((a,b)=>Number((preferences.get(b.id)||[]).includes(id))-Number((preferences.get(a.id)||[]).includes(id))||a.name.localeCompare(b.name));
+  return '<details data-backup-panel="'+id+'" class="roster-backups"><summary>Approved Substitutes ('+selected.size+')</summary><p class="muted">Approved substitutes are notified when a position opens and may accept directly. First acceptance fills the position. Phone alerts require enabled notifications.</p>'+registered.map(m=>'<label style="display:block"><input type="checkbox" data-backup-role="'+id+'" value="'+esc(m.id)+'" '+(selected.has(m.id)?"checked":"")+' '+(busy?"disabled":"")+'>'+esc(m.name)+((preferences.get(m.id)||[]).includes(id)?' <small class="muted">· Willing to serve</small>':"")+'</label>').join("")+'<button type="button" data-save-backups="'+id+'" '+(busy?"disabled":"")+'>Save approved substitutes</button></details>'+(!uid&&day>=sunday()?'<button type="button" data-broadcast="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">Notify all members of opening</button>':"");
  }
  const requestRef=(date,id,uid)=>doc(db,"sundayRequests",date+"_"+id+"_"+uid);
  function requestUI(id,uid){
@@ -147,8 +168,9 @@ export function mountSundayRoster(root,user,profile){
  root.addEventListener("click",click);root.addEventListener("change",change);
  const stop=onSnapshot(collection(db,"sundayRoles"),s=>{regular=new Map(s.docs.map(d=>[d.id,d.data()]));ready=true;render();},()=>{error="Sunday roster unavailable. Please contact an administrator.";render();});
  backupStop=onSnapshot(admin?collection(db,"sundayBackups"):query(collection(db,"sundayBackups"),where("uids","array-contains",user.uid)),snap=>{backups=new Map(snap.docs.map(d=>[d.id,d.data().uids||[]]));backupReady=true;render();},()=>{error="Unable to load approved substitute assignments.";render();});
+ if(admin)preferenceStop=onSnapshot(collection(db,"substitutePreferences"),snap=>{preferences=new Map(snap.docs.map(d=>[d.id,d.data().roles||[]]));render();},()=>{feedback="Unable to load member substitute preferences.";render();});
  if(admin)Promise.all([getDocs(collection(db,"users")),getDocs(collection(db,"rosterMembers"))]).then(([s,m])=>{members=s.docs.filter(d=>d.data().status==="approved").map(d=>({id:d.id,name:d.data().displayName||"Member"})).concat(m.docs.map(d=>({id:"roster:"+d.id,name:d.data().name}))).sort((a,b)=>a.name.localeCompare(b.name));render();}).catch(()=>{error="Unable to load approved members.";render();});
  templateStop=onSnapshot(collection(db,"sundayTemplate"),snap=>{template=new Map(snap.docs.map(d=>[d.id,d.data()]));templateReady=true;render();},()=>{error="Unable to load service template.";render();});
  watchWeek();
- return ()=>{disposed=true;stop();weekStop();requestStop();backupStop();templateStop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
+ return ()=>{disposed=true;stop();weekStop();requestStop();backupStop();preferenceStop();templateStop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
 }

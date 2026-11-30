@@ -830,6 +830,17 @@ service cloud.firestore {
         || approvedSubstituteClaim());
     }
 
+    // Members express willingness independently of administrator approval.
+    match /substitutePreferences/{uid} {
+      allow get: if approvedMember() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if approvedMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['roles'])
+        && request.resource.data.keys().hasAll(['roles'])
+        && request.resource.data.roles is list
+        && request.resource.data.roles.size() <= 100;
+      allow delete: if approvedMember() && request.auth.uid == uid;
+    }
     match /sundayBackups/{role} {
       allow read: if isAdmin() || (approvedMember() && request.auth.uid in resource.data.uids);
       allow create, update: if isAdmin() && sundayRole(role)
