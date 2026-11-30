@@ -2,7 +2,7 @@ import { membersPage, mountMembers } from "./member-admin.js?v=102";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
-import { mountPrayer, unmountPrayer } from "./prayer.js?v=108";
+import { mountPrayer, unmountPrayer } from "./prayer.js?v=110";
 import { mountBulletin, unmountBulletin } from "./bulletin.js?v=92";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
 import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js";
@@ -198,7 +198,7 @@ function visitor(){return `<section class="visitor-intro"><span class="eyebrow">
  <details class="visitor-details"><summary>Do I need to make an account?</summary><p>No. Visitors can explore public church information without registering for member access.</p></details></article>
  <article class="card"><h2>Stay Connected</h2><p>Have a question or want someone to contact you? Send a message directly to the church.</p><a href="mailto:church@providence.center?subject=New%20Visitor%20Question">Email Providence ↗</a></article>`;}
 function prayer() {
- return '<div id="prayer-root"></div><a class="feature-link" href="#answered"><div><strong>Answered Prayers</strong><span>Remember the requests marked answered</span></div><b class="arrow" aria-hidden="true">›</b></a>';
+ return '<div id="prayer-root"></div>';
 }
 function answered(){return '<div id="answered-root"></div>';}
 function serve() {
