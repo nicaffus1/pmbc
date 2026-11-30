@@ -58,9 +58,10 @@ export function mountSundayRoster(root,user,profile){
   let html="";
   if(!uid&&day>=sunday()&&!admin&&backupReady&&(backups.get(id)||[]).includes(user.uid)&&regular.get(id)?.uid!==user.uid)html+='<button type="button" data-claim-sub="'+id+'" '+disabled+'>Accept substitute role</button>';
   else if(!uid&&day>=sunday()&&!admin&&backupReady&&!own&&regular.get(id)?.uid!==user.uid)html+='<button type="button" data-request="'+id+'" '+disabled+'>Request to serve</button>';
-  if(own?.status==="pending")html+='<p class="muted">Your request is pending approval.</p><button type="button" data-withdraw="'+id+'" '+disabled+'>Withdraw request</button>';
+  if(uid===user.uid&&actual(id).w.substituteUid===user.uid)html+='<p class="muted">You are confirmed for this service.</p>';
+  else if(own?.status==="pending"&&!uid)html+='<p class="muted">Your request is pending approval.</p><button type="button" data-withdraw="'+id+'" '+disabled+'>Withdraw request</button>';
   if(own?.status==="declined")html+='<p class="muted">Your request was declined.</p>';
-  if(own?.status==="approved"&&uid===user.uid)html+='<p class="muted">Your request was approved.</p>';
+  if(own?.status==="pending"&&uid&&uid!==user.uid)html+='<p class="muted">This position has been filled.</p><button type="button" data-withdraw="'+id+'" '+disabled+'>Withdraw request</button>';
   if(admin&&pending.length)html+='<div style="margin-top:8px"><strong>'+pending.length+' pending request(s)</strong>'+pending.map(p=>'<div style="margin:8px 0"><span>'+esc(p.name)+'</span><div style="display:flex;gap:8px">'+(!uid&&day>=sunday()?'<button type="button" data-approve="'+esc(p.id)+'" '+disabled+'>Approve</button>':"")+'<button type="button" data-decline="'+esc(p.id)+'" '+disabled+'>Decline</button></div></div>').join("")+'</div>';
   return html;
  }
