@@ -740,12 +740,12 @@ export function mountServe(container,user,userProfile){
  unmountServe();root=container;account=user;profile=userProfile;
  if(!root)return;
  if(!approved()){
-   root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
+   root.innerHTML=`<h1>Serve</h1>
     <p class="notice">${!account?"Sign in to view worship services and church needs.":"Your membership must be approved to view worship services and church needs."}</p>`;
    return;
  }
- root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
- <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
+ root.innerHTML=`<h1>Serve</h1>
+ <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v6m-3-3h6M3 21v-9l9-6 9 6v9H3Zm6 0v-6h6v6"/></svg><span>Worship Services</span></button><button type="button" data-serve-section="nursery" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 13c0-2 2-3 4-2l4 3 4-3c2-1 4 0 4 2v4a8 8 0 0 1-16 0Z"/></svg><span>Nursery &amp; CC</span></button><button type="button" data-serve-section="needs" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Church Needs</span></button></div>
  <div id="serveSection"></div>`;
  const panel=root.querySelector("#serveSection");
  const selectSection=section=>{
