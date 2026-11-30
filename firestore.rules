@@ -911,6 +911,41 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Monthly Nursery and CC schedule, with atomic single-slot member claims.
+    match /nurseryMonths/{month} {
+      function validMonth() {
+        return month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+      }
+      function validSchedule() {
+        return validMonth()
+          && request.resource.data.keys().hasOnly(['published','slots','lastChanged'])
+          && request.resource.data.keys().hasAll(['published','slots'])
+          && request.resource.data.published is bool
+          && request.resource.data.slots is map
+          && request.resource.data.slots.size() <= 10;
+      }
+      function validMemberChange() {
+        let id = request.resource.data.lastChanged;
+        let before = resource.data.slots;
+        let after = request.resource.data.slots;
+        return id is string
+          && id.matches('^' + month + '-(0[1-9]|[12][0-9]|3[01])_(nursery|cc)$')
+          && resource.data.published == true
+          && request.resource.data.published == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots','lastChanged'])
+          && after.diff(before).affectedKeys().hasOnly([id])
+          && ((! (id in before) && id in after
+            && after[id].keys().hasOnly(['uid','name'])
+            && after[id].uid == request.auth.uid
+            && after[id].name == get(userPath(request.auth.uid)).data.displayName)
+          || (id in before && before[id].uid == request.auth.uid && !(id in after)));
+      }
+      allow read: if approvedMember();
+      allow create: if isAdmin() && validSchedule();
+      allow update: if validSchedule() && (isAdmin() || (approvedMember() && validMemberChange()));
+      allow delete: if false;
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
