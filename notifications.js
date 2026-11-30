@@ -80,7 +80,7 @@ function render(){
  if(box){box.textContent=message;box.className=error?"error":"notice";box.hidden=!message;}
 }
 function setMessage(value,isError=false){message=value;error=isError;render();}
-function allowedTab(tab){return ["home","prayer","serve","more"].includes(tab);}
+function allowedTab(tab){return ["home","prayer","serve","more","account"].includes(tab);}
 async function submit(event){
  event.preventDefault();if(!admin||waiting)return;
  const f=event.target, title=String(f.elements.namedItem("title").value).trim();
@@ -176,7 +176,7 @@ function click(event){
  const removeBtn=event.target.closest("[data-notification-remove]");
  if(removeBtn){remove(removeBtn.dataset.notificationRemove);return;}
  const go=event.target.closest("[data-notification-tab]");
- if(go&&allowedTab(go.dataset.notificationTab))window.location.hash=go.dataset.notificationTab;
+ if(go&&allowedTab(go.dataset.notificationTab))window.location.hash=go.dataset.notificationTab==="account"&&admin?"account?review=membership":go.dataset.notificationTab;
 }
 export function unmountNotifications(){
  if(root){root.removeEventListener("click",click);root.querySelector("#notificationForm")?.removeEventListener("submit",submit);}

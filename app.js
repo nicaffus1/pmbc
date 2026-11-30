@@ -1,6 +1,7 @@
 import { membersPage, mountMembers } from "./member-admin.js?v=102";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
+import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { mountPrayer, unmountPrayer } from "./prayer.js";
 import { mountBulletin, unmountBulletin } from "./bulletin.js?v=92";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
@@ -314,6 +315,7 @@ const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access requ
 function navigate(next) {
  const route = next.split("?")[0];
  section = Object.hasOwn(views,route)?route:"home";render();
+ if(section==="account"&&new URLSearchParams(next.split("?")[1]).get("review")==="membership"&&isAdmin())loadReview();
 }
 function render(){
  unmountPrayer();
@@ -390,12 +392,17 @@ async function submitAuth(event) {
      if(name.length<2||name.length>80)throw new Error("Name must have 2–80 characters.");
      const credential=await createUserWithEmailAndPassword(auth,email,String(data.get("password")));
      await setDoc(doc(db,"users",credential.user.uid),{displayName:name,email:credential.user.email,role:"member",status:"pending",createdAt:serverTimestamp()});
+     try{await notifyMembershipRequest(credential.user);}catch(e){console.warn("Membership saved; administrator alert not confirmed.",e);}
      await refreshProfile(credential.user);
    } else if(authMode==="login"){
      await signInWithEmailAndPassword(auth,email,String(data.get("password")));
    }
  }catch(err){accountError=humanError(err); if(err?.message?.startsWith("Name must"))accountError=err.message;}
  finally{authBusy=false;render();}
+}
+async function notifyMembershipRequest(current){
+ const token=await current.getIdToken();let offset=0;
+ for(let i=0;i<20;i++){const response=await fetch(PUSH_SENDER_URL.replace(/\/$/,"")+"/membership-request",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({offset})});const report=await response.json();if(response.status===409&&report.done)return;if(!response.ok)throw Error(report.error||"Membership alert unavailable");if(report.done||report.nextOffset==null)return;offset=report.nextOffset;}
 }
 async function refreshProfile(current){
  if(!current){user=null;profile=null;render();return}
@@ -427,5 +434,5 @@ navTabs.forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.tab;}
 document.querySelector("#notificationBell")?.addEventListener("click",()=>{location.hash="notifications";});
 document.querySelector("#accountButton")?.addEventListener("click",()=>{location.hash="account";});
 navigate(location.hash.slice(1));
-onAuthStateChanged(auth,async u=>{accountError="";review=null;await refreshProfile(u);});
+onAuthStateChanged(auth,async u=>{accountError="";review=null;await refreshProfile(u);if(section==="account"&&isAdmin()&&new URLSearchParams(location.hash.split("?")[1]).get("review")==="membership")await loadReview();});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(console.warn));
