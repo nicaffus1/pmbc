@@ -180,19 +180,12 @@ function help(){return '<div id="help-root"></div>';}
 function care(){return '<div id="care-root"></div>';}
 function adminHub(){
  if(!isAdmin())return '<article class="card">Administrator access is required.</article>';
- return `<span class="eyebrow">Church administration</span><h1>Management Hub</h1>
- <p class="muted">Quick access to ministry administration. Each feature retains its own access controls.</p>
- <section class="admin-links"><a class="feature-link" href="#members"><strong>Members &amp; Groups</strong><span>Member directory, page permissions and messages</span></a>
- <a class="feature-link" href="#account"><div><strong>Member Approvals</strong><span>Approve new account requests</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#care"><div><strong>Care & Follow-Up</strong><span>Private leadership follow-up tasks</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#serve"><div><strong>Volunteer Scheduling</strong><span>Manage teams, positions and shifts</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#notifications"><div><strong>Announcements & Notifications</strong><span>Publish app notices and enable phone delivery</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#bulletin"><div><strong>Sunday Bulletin</strong><span>Edit and publish the weekly service guide</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#missions"><div><strong>Missions</strong><span>Manage missionary updates</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#studies"><div><strong>Discipleship</strong><span>Manage Bible studies</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#groups"><div><strong>Ministry Groups</strong><span>Manage class and ministry notices</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#hymns"><div><strong>Hymnal</strong><span>Maintain song references and links</span></div><b class="arrow">›</b></a>
- <a class="feature-link" href="#serve?section=needs"><div><strong>Help Board</strong><span>Review practical needs and volunteers</span></div><b class="arrow">›</b></a></section>`;
+ const groups=[
+ ["People & care",[["Members & Groups","#members"],["Member Approvals","#account?review=membership"],["Care & Follow-Up","#care"]]],
+ ["Services & communication",[["Volunteer Scheduling","#serve"],["Nursery & CC","#serve?section=nursery"],["Church Needs","#serve?section=needs"],["Announcements & Notifications","#notifications"],["Sunday Bulletin","#bulletin"]]],
+ ["Ministry resources",[["Missions","#missions"],["Discipleship","#studies"],["Ministry Groups","#groups"],["Hymnal","#hymns"]]]
+ ];
+ return '<div class="compact-management-hub"><span class="eyebrow">Church administration</span><h1>Management Hub</h1>'+groups.map(([heading,links])=>'<section class="card management-section"><h2>'+heading+'</h2>'+links.map(([label,href])=>'<a class="management-row" href="'+href+'"><strong>'+label+'</strong><span aria-hidden="true">›</span></a>').join("")+'</section>').join("")+'</div>';
 }
 function visitor(){return `<section class="visitor-intro"><span class="eyebrow">Welcome to Providence</span><h1>Plan Your Visit</h1><p>We would be glad to worship with you at Providence Missionary Baptist Church in Center, Texas.</p></section>
  <article class="card"><h2>Come Visit</h2><p><strong>Providence Missionary Baptist Church</strong></p>
