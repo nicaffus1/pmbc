@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roster.js?v=101";
-import { sendPhonePush } from "./notifications.js?v=members1";
+import { sendPhonePush } from "./notifications.js?v=103";
 import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const pagePermissions=[["prayer","Prayer & Answered Prayers"],["missions","Missions"],["studies","Bible Study & Discipleship"],["bulletin","Sunday Bulletin"],["sermons","Sermons"],["groups","Ministry Groups"],["hymns","Digital Hymnal"]];
