@@ -1,4 +1,4 @@
-import { membersPage, mountMembers } from "./member-admin.js";
+import { membersPage, mountMembers } from "./member-admin.js?v=102";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { mountPrayer, unmountPrayer } from "./prayer.js";
