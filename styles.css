@@ -657,3 +657,11 @@ html.dark-mode{--dark-text:#eaf3fa;--dark-secondary:#bfd0df;--dark-link:#a1e4ed;
 
 /* Expanded prayer requests must use the same dark surface as their selected row. */
 .dark-mode #prayer-root .prayer-list-row > .prayer-selected-detail{background:#1b3140;color:#eaf3fa;border-color:#385367}
+
+/* Prayer list: name and readable request preview share the row. */
+#prayer-root .prayer-person{gap:9px;align-items:center}
+#prayer-root .prayer-person-name{flex:0 1 36%;min-width:0}
+#prayer-root .prayer-request-preview{flex:1 1 0;min-width:0;font-size:13px;line-height:1.4;font-weight:400;color:#405e73;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#prayer-root .prayer-person-arrow{flex:0 0 auto;margin-left:0}
+.dark-mode #prayer-root .prayer-request-preview{color:#bfd0df}
+@media(max-width:380px){#prayer-root .prayer-person{gap:6px}#prayer-root .prayer-request-preview{font-size:12px}#prayer-root .prayer-person-name{font-size:14px}}
