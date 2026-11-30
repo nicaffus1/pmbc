@@ -14,7 +14,7 @@ import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
 import { mountNotifications, unmountNotifications } from "./notifications.js?v=103";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
-import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js";
+import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";
 import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification
@@ -133,23 +133,23 @@ function facebookUpdates(){
  return `<section class="home-facebook-section" aria-label="Church updates from Facebook">
   <div class="home-heading"><h2>Church Updates</h2>
   <a class="facebook-page-link" href="${page}" target="_blank" rel="noopener noreferrer">Facebook ↗</a></div>
-  <p class="facebook-feed-intro">Shared from our church's Facebook Page.</p>
+  
   <div id="facebook-post-list" aria-live="polite"><p class="muted">Loading church updates…</p></div>
  </section>`;
 }
 function home() {
- return `<section class="card hero home-welcome">
-   <span class="eyebrow">Providence Missionary Baptist Church</span>
+ return `<div class="compact-home"><section class="card hero home-welcome">
    <h1>Welcome</h1>
    <p>Worship. Pray. Connect. Serve.</p>
  </section>
  <section id="daily-verse" class="daily-verse card" aria-label="Verse of the Day"></section>
- ${givingCard(true)}
- <a class="feature-link" href="#bulletin"><div><strong>This Week’s Bulletin</strong><span>Scripture, order of worship, and announcements</span></div><b class="arrow" aria-hidden="true">›</b></a>
- <a class="feature-link" href="#visitor"><div><strong>New to Providence?</strong><span>Plan a visit and learn what to expect</span></div><b class="arrow" aria-hidden="true">›</b></a>
- ${facebookUpdates()}
+ <section class="card home-quick-menu" aria-label="Quick actions">
+ <a href="#bulletin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><strong>This Week’s Bulletin</strong><span aria-hidden="true">›</span></a>
+ <a href="#visitor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6m-3-3h6M3 21v-9l9-6 9 6v9H3Zm6 0v-6h6v6"/></svg><strong>Plan Your Visit</strong><span aria-hidden="true">›</span></a>
+ <a href="https://giv.li/amnptg" target="_blank" rel="noopener noreferrer" aria-label="Give securely through Givelify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="6" r="4"/><path d="M16 4v4m-2-2h4M2 13h4l4-2h4a2 2 0 0 1 0 4h-3m-9-2v7h4l5 1 10-5a2 2 0 0 0-2-3l-3 1M6 13v7"/></svg><strong>Giving</strong><span aria-hidden="true">↗</span></a>
+ </section>
  <div id="updates-notice" class="notice" hidden></div>
- <section class="home-updates" aria-label="Church updates">
+ <section class="card home-updates" aria-label="Church updates">
    <div class="home-heading"><h2>Member Events</h2>
      ${isAdmin()?`<details class="home-create" data-panel="create-event">
       <summary>+ Add</summary>
@@ -168,7 +168,8 @@ function home() {
    <div id="home-events"><p class="muted">Loading events…</p></div>
    <div id="home-event-history"></div>
  </section>
-`;
+ ${facebookUpdates()}
+ </div>`;
 }
 function bulletin(){return '<div id="bulletin-root"></div>';}
 function missions(){return '<div id="resource-root"></div>';}
