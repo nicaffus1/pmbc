@@ -61,15 +61,15 @@ function render(){
  const count=root.querySelector("#notificationCount");if(count)count.textContent=unread?unread+" unread":"All caught up";
  root.querySelectorAll("[data-notification-filter]").forEach(b=>{let active=b.dataset.notificationFilter===inboxFilter;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active));});
  const showing=inboxFilter==="unread"?items.filter(([id])=>!reads.has(id)):items;
- list.innerHTML=showing.length?showing.map(([id,n])=>{const read=reads.has(id);
+ list.innerHTML=showing.length?showing.map(([id,n])=>{const read=reads.has(id);const signup=String(n.body||"").match(/https:\/\/nicaffus1\.github\.io\/pmbc\/#serve\?section=nursery&month=(\d{4}-(?:0[1-9]|1[0-2]))/);
   return '<article class="card notification-entry '+(read?"read":"unread")+'">'+
    '<div class="notification-label">'+esc(labels[n.kind]||"General")+
    (n.audience==="targeted"?" · Member message":n.audience==="admins"?' · Admin only':n.audience==="person"?' · Personal reminder':"")+(read?"":" · New")+'</div>'+
-   '<strong>'+esc(n.title)+'</strong><p>'+esc(n.body)+'</p>'+
+   '<strong>'+esc(n.title)+'</strong><p>'+esc(signup?String(n.body).replace(signup[0],"").trim():n.body)+'</p>'+
    '<div class="notification-actions">'+(!read?
     '<button type="button" class="button outline" data-mark-read="'+esc(id)+'">Mark as read</button>':
     '<span class="section-note">Read</span>')+
-   (n.linkTab?'<button type="button" class="button outline" data-notification-tab="'+esc(n.linkTab)+'">Open '+esc(n.linkTab)+'</button>':"")+
+   (signup?'<a class="button outline" href="#serve?section=nursery&amp;month='+signup[1]+'">Open monthly signup</a>':n.linkTab?'<button type="button" class="button outline" data-notification-tab="'+esc(n.linkTab)+'">Open '+esc(n.linkTab)+'</button>':"")+
    (admin?'<details class="notification-manage"><summary>Manage</summary>'+
     '<button type="button" class="button outline notification-remove" data-notification-remove="'+esc(id)+'">Remove</button></details>':"")+
    '</div></article>';

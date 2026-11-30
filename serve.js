@@ -1,6 +1,7 @@
 import { mountSundayRoster } from "./sunday-roster.js?v=101";
+import { mountNursery } from "./nursery.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
-let stopSundayRoster=()=>{}, helpMounted=false;
+let stopSundayRoster=()=>{},stopNursery=()=>{}, helpMounted=false;
 // PMBC Serve — ministry positions and member opt-in, backed by Firestore.
 import { db } from "./firebase.js";
 import {
@@ -722,7 +723,7 @@ function onSubmit(event){
  if(event.target.matches("[data-edit-shift-form]"))editShift(event);
 }
 export function unmountServe(){
- stopSundayRoster();stopSundayRoster=()=>{};
+ stopSundayRoster();stopSundayRoster=()=>{};stopNursery();stopNursery=()=>{};
  if(helpMounted){unmountHelpBoard();helpMounted=false;}
  sequence++;
  for(const unsub of stops){try{unsub();}catch{}}
@@ -744,18 +745,19 @@ export function mountServe(container,user,userProfile){
    return;
  }
  root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
- <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
+ <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
  <div id="serveSection"></div>`;
  const panel=root.querySelector("#serveSection");
  const selectSection=section=>{
-  stopSundayRoster();stopSundayRoster=()=>{};
+  stopSundayRoster();stopSundayRoster=()=>{};stopNursery();stopNursery=()=>{};
   if(helpMounted){unmountHelpBoard();helpMounted=false;}
   for(const b of root.querySelectorAll("[data-serve-section]"))b.setAttribute("aria-pressed",String(b.dataset.serveSection===section));
   panel.replaceChildren();
   if(section==="needs"){helpMounted=true;mountHelpBoard(panel,account,profile,{embedded:true});}
+  else if(section==="nursery")stopNursery=mountNursery(panel,account,profile);
   else stopSundayRoster=mountSundayRoster(panel,account,profile);
  };
  for(const b of root.querySelectorAll("[data-serve-section]"))b.addEventListener("click",()=>{if(b.getAttribute("aria-pressed")!=="true")selectSection(b.dataset.serveSection);});
- const initial=new URLSearchParams(location.hash.split("?")[1]).get("section")==="needs"?"needs":"worship";
+ const requested=new URLSearchParams(location.hash.split("?")[1]).get("section");const initial=["needs","nursery"].includes(requested)?requested:"worship";
  selectSection(initial);
 }
