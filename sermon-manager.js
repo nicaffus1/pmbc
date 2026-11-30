@@ -21,10 +21,11 @@ const uniq=a=>[...new Set(a.map(v=>v.trim()).filter(Boolean))];
 const words=s=>uniq(String(s||"").split(",")).slice(0,12);
 let sequence=0;
 
-function videoCard(v,admin=false){
- const id=encodeURIComponent(v.id);
+function videoCard(v,admin=false,featured=false){
+ const id=encodeURIComponent(v.id),url="https://www.youtube.com/watch?v="+id;
  const tags=(v.topics||[]).map(t=>'<span class="sermon-topic">'+esc(t)+'</span>').join("");
- return '<article class="video-card"><a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener noreferrer" aria-label="Watch '+esc(v.title)+' on YouTube"><div class="video-thumbnail"><img src="https://i.ytimg.com/vi/'+id+'/hqdefault.jpg" alt="" loading="lazy" decoding="async"><span class="video-play" aria-hidden="true">▶</span></div></a><div class="video-info"><strong>'+esc(v.title)+'</strong><span>'+esc(fmt(v.published))+'</span><span>'+esc([v.speaker,v.scripture].filter(Boolean).join(" · "))+'</span><div class="sermon-tags">'+tags+'</div>'+(admin?'<button type="button" class="button outline sermon-edit" data-edit-sermon="'+esc(v.id)+'">Edit &amp; tag sermon</button>':"")+'</div></article>';
+ const meta=[fmt(v.published),v.speaker,v.scripture].filter(Boolean).map(esc).join(" · ");
+ return '<article class="video-card sermon-row '+(featured?"sermon-latest-row":"")+'"><a class="sermon-watch" href="'+url+'" target="_blank" rel="noopener noreferrer" aria-label="Watch '+esc(v.title)+' on YouTube"><div class="video-thumbnail"><img src="https://i.ytimg.com/vi/'+id+'/hqdefault.jpg" alt="" loading="lazy" decoding="async"><span class="video-play" aria-hidden="true">▶</span></div><div class="video-info"><strong>'+esc(v.title)+'</strong>'+(meta?'<span>'+meta+'</span>':"")+(tags?'<div class="sermon-tags">'+tags+'</div>':"")+'</div></a>'+(admin?'<button type="button" class="button outline sermon-edit" data-edit-sermon="'+esc(v.id)+'" aria-label="Edit and tag '+esc(v.title)+'">Edit</button>':"")+'</article>';
 }
 function optionList(items,selected){
  return items.map(item=>'<option value="'+esc(item)+'" '+(selected===item?"selected":"")+'>'+esc(item)+'</option>').join("");
@@ -42,10 +43,10 @@ export async function renderSermonLibrary(node,latest,isAdmin,isCurrent=()=>true
  let all=[...byId.values()].sort((a,b)=>String(b.published||"").localeCompare(String(a.published||"")));
  const topics=()=>uniq(all.flatMap(v=>v.topics||[])).sort();
  const playlists=()=>uniq(all.flatMap(v=>v.playlists||[])).sort();
- node.innerHTML='<section class="sermon-featured"><h2>Latest Sermon</h2><div class="video-grid" id="sermon-latest"></div></section>'+
- '<section><h2>Explore Sermons</h2><div class="sermon-filters"><label>Search<input class="field" id="sermon-query" type="search" placeholder="Title, Bible passage, speaker"></label><label>Topic<select class="field" id="sermon-topic"></select></label><label>Playlist<select class="field" id="sermon-playlist"></select></label></div><p id="sermon-count" class="section-note"></p><div id="sermon-matches" class="video-grid"></div><div id="sermon-pages" class="meeting-nav"></div><p id="sermon-none" class="section-note" hidden>No sermons match your filters.</p></section>'+
- '<section class="sermon-playlists"><h2>Playlists</h2><div id="sermon-playlists"></div></section>'+
- (isAdmin?'<details class="sermon-manager" id="sermon-manager"><summary>Manage Sermons (Admin)</summary><p class="section-note">Tap Edit & tag sermon on any video, or add a missing video by URL. Separate topics and playlist names with commas.</p>'+
+ node.innerHTML='<section class="card sermon-featured"><h2>Latest Sermon</h2><div class="video-grid" id="sermon-latest"></div></section>'+
+ '<section class="card sermon-browse"><h2>Explore Sermons</h2><div class="sermon-filters"><label>Search<input class="field" id="sermon-query" type="search" placeholder="Title, Bible passage, speaker"></label><details class="sermon-filter-options"><summary>Filter by topic or playlist</summary><div class="sermon-filter-grid"><label>Topic<select class="field" id="sermon-topic"></select></label><label>Playlist<select class="field" id="sermon-playlist"></select></label></div></details></div><p id="sermon-count" class="section-note"></p><div id="sermon-matches" class="video-grid"></div><div id="sermon-pages" class="meeting-nav"></div><p id="sermon-none" class="section-note" hidden>No sermons match your filters.</p></section>'+
+ '<details class="card sermon-playlists"><summary>Playlists</summary><div id="sermon-playlists"></div></details>'+
+ (isAdmin?'<details class="sermon-manager" id="sermon-manager"><summary>Manage Sermons</summary><p class="section-note">Tap Edit on any sermon, or add a missing video by URL. Separate topics and playlist names with commas.</p>'+
  '<label>Choose existing sermon<select class="field" id="sermon-choice"></select></label>'+
  '<form id="sermon-form" class="stack"><label>YouTube video link or ID<input class="field" name="video" required></label><label>Title<input class="field" name="title" required maxlength="160"></label><label>Speaker<input class="field" name="speaker" maxlength="80"></label><label>Scripture<input class="field" name="scripture" maxlength="120"></label><label>Topics (comma separated)<input class="field" name="topics" maxlength="400" placeholder="Faith, Prayer, Grace"></label><label>Playlists (comma separated)<input class="field" name="playlists" maxlength="400" placeholder="Romans, Sunday Mornings"></label><label>Description<textarea class="field" name="description" maxlength="1500" rows="3"></textarea></label><button class="button" type="submit">Save sermon</button><p id="sermon-status" class="section-note" role="status" aria-live="polite"></p></form></details>':"")+
  '<section class="sermon-archive"><h2>Full YouTube Archive</h2><p>Recent uploads and manually cataloged sermons appear here. Browse YouTube for older videos.</p><a class="video-more-link" href="'+CHANNEL+'/videos" target="_blank" rel="noopener noreferrer">Browse YouTube channel →</a></section>';
@@ -54,7 +55,7 @@ export async function renderSermonLibrary(node,latest,isAdmin,isCurrent=()=>true
  const playlistSection=node.querySelector("#sermon-playlists");
  const q=node.querySelector("#sermon-query"),t=node.querySelector("#sermon-topic"),p=node.querySelector("#sermon-playlist");
  const refresh=()=>{
-  latestEl.innerHTML=all.length?videoCard(all[0],isAdmin):'<p class="section-note">No sermons available.</p>';
+  latestEl.innerHTML=all.length?videoCard(all[0],isAdmin,true):'<p class="section-note">No sermons available.</p>';
   const oldT=t.value,oldP=p.value;
   t.innerHTML='<option value="">All topics</option>'+optionList(topics(),oldT);
   p.innerHTML='<option value="">All playlists</option>'+optionList(playlists(),oldP);
@@ -68,10 +69,11 @@ export async function renderSermonLibrary(node,latest,isAdmin,isCurrent=()=>true
   node.querySelector("#sermon-pages").innerHTML=pages>1?'<button type="button" data-sermon-page="-1" '+(page===1?"disabled":"")+'>‹</button><span>Page '+page+' of '+pages+'</span><button type="button" data-sermon-page="1" '+(page===pages?"disabled":"")+'>›</button>':"";
   node.querySelector("#sermon-none").hidden=results.length>0;
   const names=playlists();
-  playlistSection.innerHTML=names.length?names.map(name=>'<div class="sermon-playlist-group"><h3>'+esc(name)+'</h3><div class="video-grid">'+all.filter(v=>(v.playlists||[]).includes(name)).slice(0,4).map(v=>videoCard(v,isAdmin)).join("")+'</div><button type="button" class="button outline" data-view-playlist="'+esc(name)+'">View playlist</button></div>').join(""):'<p class="section-note">Playlists will appear here when an administrator assigns them.</p>';
+  playlistSection.innerHTML=names.length?names.map(name=>'<button type="button" class="sermon-playlist-row" data-view-playlist="'+esc(name)+'"><strong>'+esc(name)+'</strong><small>'+all.filter(v=>(v.playlists||[]).includes(name)).length+' sermons</small><span aria-hidden="true">›</span></button>').join(""):'<p class="section-note">No playlists yet.</p>';
+
  };
  for(const input of [q,t,p])input.addEventListener(input===q?"input":"change",()=>{page=1;refresh();});
- node.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.sermonPage){page+=Number(b.dataset.sermonPage);refresh();matches.scrollIntoView({block:"start"});}else if(b.dataset.viewPlaylist){p.value=b.dataset.viewPlaylist;t.value="";q.value="";page=1;refresh();matches.scrollIntoView({block:"start"});}else if(isAdmin&&b.dataset.editSermon){const sel=node.querySelector("#sermon-choice");sel.value=b.dataset.editSermon;sel.dispatchEvent(new Event("change"));const manager=node.querySelector("#sermon-manager");manager.open=true;manager.scrollIntoView({block:"start",behavior:"smooth"});}};
+ node.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.sermonPage){page+=Number(b.dataset.sermonPage);refresh();matches.scrollIntoView({block:"start"});}else if(b.dataset.viewPlaylist){p.value=b.dataset.viewPlaylist;t.value="";q.value="";page=1;node.querySelector(".sermon-filter-options").open=true;refresh();matches.scrollIntoView({block:"start"});}else if(isAdmin&&b.dataset.editSermon){const sel=node.querySelector("#sermon-choice");sel.value=b.dataset.editSermon;sel.dispatchEvent(new Event("change"));const manager=node.querySelector("#sermon-manager");manager.open=true;manager.scrollIntoView({block:"start",behavior:"smooth"});}};
  refresh();
  if(readError){
   const warn=document.createElement("p");warn.className="section-note";warn.textContent="Sermon catalog is not yet available. The Firebase sermon rules may still need publishing.";node.prepend(warn);
