@@ -740,11 +740,11 @@ export function mountServe(container,user,userProfile){
  unmountServe();root=container;account=user;profile=userProfile;
  if(!root)return;
  if(!approved()){
-   root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
+   root.innerHTML=`<h1>Serve</h1>
     <p class="notice">${!account?"Sign in to view worship services and church needs.":"Your membership must be approved to view worship services and church needs."}</p>`;
    return;
  }
- root.innerHTML=`<span class="eyebrow">Get involved</span><h1>Serve</h1>
+ root.innerHTML=`<h1>Serve</h1>
  <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
  <div id="serveSection"></div>`;
  const panel=root.querySelector("#serveSection");
