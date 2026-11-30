@@ -101,6 +101,12 @@ async function rosterNotice(access,uid,profile,input){
  const saved=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});
  return {id,notice:saved.exists?await firestore(DATABASE+"/notifications/"+id,access):saved};
 }
+async function membershipRequestNotice(access,uid,profile){
+ const id="membership-"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(uid))),b=>b.toString(16).padStart(2,"0")).join("");
+ const fields={title:{stringValue:"New membership request"},body:{stringValue:String(field(profile,"displayName")||"A new member").slice(0,80)+" requested membership in PMBC. Open Your Account to review pending requests."},audience:{stringValue:"admins"},kind:{stringValue:"admin"},linkTab:{stringValue:"account"},active:{booleanValue:true},createdBy:{stringValue:uid},createdAt:{timestampValue:new Date().toISOString()}};
+ const saved=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});
+ return {id,notice:saved.exists?await firestore(DATABASE+"/notifications/"+id,access):saved};
+}
 async function substituteRequestNotice(access,uid,profile,input){
  const requestId=input.requestId;
  if(typeof requestId!=="string"||!/^[a-f0-9-]{36}$/.test(requestId))throw Object.assign(Error("Invalid substitute request."),{status:400});
@@ -301,17 +307,18 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request","/membership-request"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
    if(!Number.isInteger(offset)||offset<0||offset>MAX_DEVICES||offset%MAX_PER_BATCH!==0)return cors(fail(400,"Invalid offset."),origin);
    const access=await serviceAccess(env);
    const profile=await firestore(DATABASE+"/users/"+encode(uid),access);
-   if(field(profile,"status")!=="approved")return cors(fail(403,"Approved membership required."),origin);
+   const membershipRequest=new URL(request.url).pathname==="/membership-request";
+   if(membershipRequest?(field(profile,"status")!=="pending"||field(profile,"role")!=="member"):field(profile,"status")!=="approved")return cors(fail(403,"Membership status does not permit this action."),origin);
    let notificationId,notice;
-   if(["/roster-alert","/substitute-request"].includes(new URL(request.url).pathname)){
-    const event=new URL(request.url).pathname==="/substitute-request"?await substituteRequestNotice(access,uid,profile,input):await rosterNotice(access,uid,profile,input);
+   if(membershipRequest||["/roster-alert","/substitute-request"].includes(new URL(request.url).pathname)){
+    const event=membershipRequest?await membershipRequestNotice(access,uid,profile):new URL(request.url).pathname==="/substitute-request"?await substituteRequestNotice(access,uid,profile,input):await rosterNotice(access,uid,profile,input);
     if(!event)return cors(json({sent:0,failed:0,total:0,done:true}),origin);
     notificationId=event.id;notice=event.notice;
    }else{
