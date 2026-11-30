@@ -1,7 +1,7 @@
 // Providence Missionary Baptist Church — newest YouTube uploads.
 // The Cloudflare Worker fetches and caches the public YouTube upload feed.
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
-import { renderSermonLibrary } from "./sermon-manager.js";
+import { renderSermonLibrary } from "./sermon-manager.js?v=111";
 
 const CHANNEL="https://www.youtube.com/@providencembc4487";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
