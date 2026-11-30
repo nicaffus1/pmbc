@@ -665,3 +665,13 @@ html.dark-mode{--dark-text:#eaf3fa;--dark-secondary:#bfd0df;--dark-link:#a1e4ed;
 #prayer-root .prayer-person-arrow{flex:0 0 auto;margin-left:0}
 .dark-mode #prayer-root .prayer-request-preview{color:#bfd0df}
 @media(max-width:380px){#prayer-root .prayer-person{gap:6px}#prayer-root .prayer-request-preview{font-size:12px}#prayer-root .prayer-person-name{font-size:14px}}
+
+/* Expanded prayer: full text once, concise metadata and a small manage action. */
+#prayer-root .prayer-list-row.selected .prayer-person-name{flex:1 1 auto}
+#prayer-root .prayer-list-row.selected .prayer-person-arrow{margin-left:auto}
+#prayer-root .prayer-list-row > .prayer-selected-detail{padding:9px 12px 10px;box-shadow:none;min-width:0}
+#prayer-root .prayer-selected-detail .prayer-body{margin:0 0 7px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+#prayer-root .prayer-detail-footer{display:flex;align-items:center;justify-content:space-between;gap:5px 8px;flex-wrap:wrap}
+#prayer-root .prayer-detail-meta{font-size:11px;line-height:1.4;color:#526b80;flex:1 1 100px}
+.dark-mode #prayer-root .prayer-detail-meta{color:#bfd0df}
+#prayer-root .prayer-edit-compact{margin:0;padding:5px 9px;min-height:34px;font-size:12px;line-height:1.25;width:auto}
