@@ -5,13 +5,15 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const key=d=>d.toISOString().slice(0,10);
 function today(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const g=t=>p.find(x=>x.type===t).value;return g("year")+"-"+g("month")+"-"+g("day");}
 export function monthSundays(month){const d=new Date(month+"-01T12:00:00Z");d.setUTCDate(1+(7-d.getUTCDay())%7);const dates=[];while(key(d).slice(0,7)===month){dates.push(key(d));d.setUTCDate(d.getUTCDate()+7);}return dates;}
+export function defaultNurseryMonth(day=today()){const current=day.slice(0,7);const sundays=monthSundays(current);if(day<=sundays[sundays.length-1])return current;const d=new Date(current+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+1);return key(d).slice(0,7);}
 const kinds=[["nursery","Nursery"],["cc","Children’s Church"]];
 const kindsFor=date=>Number(date.slice(8,10))<=7?kinds:kinds.slice(0,1);
 export const monthlySlots=month=>monthSundays(month).flatMap(d=>kindsFor(d).map(([k])=>d+"_"+k));
 export function mountNursery(root,user,profile){
  if(!root||profile?.status!=="approved")return ()=>{};
  const admin=profile.role==="admin", params=new URLSearchParams(location.hash.split("?")[1]||""), incoming=params.get("month");
- let month= /^\d{4}-(0[1-9]|1[0-2])$/.test(incoming||"")?incoming:today().slice(0,7);
+ let followingDefault=!/^\d{4}-(0[1-9]|1[0-2])$/.test(incoming||"");
+ let month=followingDefault?defaultNurseryMonth():incoming;
  let disposed=false,stop=()=>{},generation=0,loaded=false,data={},busy=false,message="",members=[],groupList=[],expanded="",selectedGroup="";
  const ref=(m=month)=>doc(db,"nurseryMonths",m);
  const slotKey=(date,kind)=>date+"_"+kind;
@@ -34,7 +36,7 @@ export function mountNursery(root,user,profile){
  async function run(fn){if(busy)return;busy=true;message="";draw();try{await fn();}catch(e){message=e.message||"Could not complete action.";}finally{busy=false;draw();}}
  const change=e=>{if(e.target.hasAttribute("data-audience"))selectedGroup=e.target.value;};
  const click=e=>{const b=e.target.closest("button");if(!b||busy)return;const m=month;
- if(b.dataset.month||b.hasAttribute("data-next")){const d=new Date(month+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+Number(b.dataset.month||0));month=b.hasAttribute("data-next")?upcoming():key(d).slice(0,7);watch();return;}
+ if(b.dataset.month||b.hasAttribute("data-next")){followingDefault=false;const d=new Date(month+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+Number(b.dataset.month||0));month=b.hasAttribute("data-next")?upcoming():key(d).slice(0,7);watch();return;}
  if(b.dataset.manage){expanded=expanded===b.dataset.manage?"":b.dataset.manage;draw();return;}
  if(b.hasAttribute("data-copy")){run(async()=>{await navigator.clipboard.writeText(shareText());message="Invitation copied.";});return;}
  if(b.hasAttribute("data-text")){location.href="sms:" + (/iPhone|iPad|iPod/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent(shareText());return;}
@@ -50,5 +52,7 @@ export function mountNursery(root,user,profile){
  };
  root.addEventListener("click",click);root.addEventListener("change",change);
  if(admin)Promise.all([getDocs(query(collection(db,"users"),where("status","==","approved"))),getDocs(collection(db,"contactGroups"))]).then(([p,g])=>{if(disposed)return;members=p.docs.map(d=>({id:d.id,name:d.data().displayName||d.data().email})).sort((a,b)=>a.name.localeCompare(b.name));groupList=g.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));draw();}).catch(()=>{message="Unable to load members or groups.";draw();});
- watch();return ()=>{disposed=true;stop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
+ const rollover=()=>{if(disposed||busy||!followingDefault||expanded)return;const next=defaultNurseryMonth();if(month!==next){month=next;watch();}};
+ const clock=setInterval(rollover,60000);document.addEventListener("visibilitychange",rollover);
+ watch();return ()=>{disposed=true;clearInterval(clock);document.removeEventListener("visibilitychange",rollover);stop();root.removeEventListener("click",click);root.removeEventListener("change",change);};
 }
