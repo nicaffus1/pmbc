@@ -1,7 +1,7 @@
 import {mountResponsibilities} from "./church-schedule.js";
 let stopResponsibilities=()=>{};
 import { mountSundayRoster } from "./sunday-roster.js?v=118";
-import { mountNursery } from "./nursery.js?v=119";
+import { mountNursery } from "./nursery.js?v=120";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 let stopSundayRoster=()=>{},stopNursery=()=>{}, helpMounted=false;
 // PMBC Serve — ministry positions and member opt-in, backed by Firestore.
