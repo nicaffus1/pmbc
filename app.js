@@ -1,12 +1,12 @@
 import {mountCalendarAdmin} from "./calendar-admin.js";
 import {managed} from "./ministry-permissions.js";
 import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js";
-import {mountChurchCalendar} from "./church-schedule.js";
+import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=131";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
-let stopChurchCalendar=()=>{};
+let stopChurchCalendar=()=>{},stopHomeResponsibilities=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
-import { membersPage, mountMembers } from "./member-admin.js?v=130";
+import { membersPage, mountMembers } from "./member-admin.js?v=131";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
@@ -17,9 +17,9 @@ import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js?v=130";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
-import { mountServe, unmountServe } from "./serve.js?v=130";
+import { mountServe, unmountServe } from "./serve.js?v=131";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
-import { mountNotifications, unmountNotifications } from "./notifications.js?v=130";
+import { mountNotifications, unmountNotifications } from "./notifications.js?v=131";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";
@@ -159,6 +159,7 @@ function home() {
    <h1>Welcome</h1>
    <p>Worship. Pray. Connect. Serve.</p>
  </section>
+ ${isApproved()?'<div id="home-responsibilities"></div>':""}
  <section id="daily-verse" class="daily-verse card" aria-label="Verse of the Day"></section>
  <section class="card home-quick-menu" aria-label="Quick actions">
  <a href="#bulletin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><strong>This Week’s Bulletin</strong><span aria-hidden="true">›</span></a>
@@ -342,7 +343,7 @@ function navigate(next) {
  if(section==="account"&&new URLSearchParams(next.split("?")[1]).get("review")==="membership"&&isAdmin())loadReview();
 }
 function render(){
- stopChurchCalendar();stopChurchCalendar=()=>{};unmountDirectory();
+ stopChurchCalendar();stopChurchCalendar=()=>{};stopHomeResponsibilities();stopHomeResponsibilities=()=>{};unmountDirectory();
  unmountPrayer();
  unmountBulletin();
  unmountResourceHub();
@@ -364,7 +365,7 @@ function render(){
  if(section==="admin-automations"&&isAdmin())mountAutomationHub(screen.querySelector("#automation-page"));
  if(section==="admin"&&isAdmin())mountAutomationHub(screen.querySelector(".compact-management-hub"));
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
- if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
+ if(section==="home"){stopHomeResponsibilities=mountResponsibilities(screen.querySelector("#home-responsibilities"),user,profile,{compact:true}); mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
  if(section==="videos") mountVideos(true,canEditPage("sermons"));
  if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),canEditPage("bulletin"),isApproved());
  if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,canEditPage(section),isApproved());
