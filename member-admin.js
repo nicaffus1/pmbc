@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
-import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roster.js?v=129";
-import { sendPhonePush } from "./notifications.js?v=129";
+import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roster.js?v=130";
+import { sendPhonePush } from "./notifications.js?v=130";
 import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 import {ministryPermissions} from "./ministry-permissions.js";
