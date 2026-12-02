@@ -127,3 +127,6 @@
 
 /* Delegated ministry administration */
 .ministry-member-choices{max-height:230px;overflow:auto;display:grid;gap:6px;padding:8px;border:1px solid #8799ad55;border-radius:8px}.ministry-member-choices label{display:flex;align-items:center;gap:8px;min-height:32px}.ministry-action-pair{display:grid;gap:8px;grid-template-columns:1fr 1fr}.ministry-action-pair .button{font-size:13px;min-height:44px}.compact-management-hub details>summary{cursor:pointer;padding:8px 0}
+
+/* Unified management navigation */
+.unified-hub-row>span:first-child,.unified-group-row>span:first-child{display:grid;gap:3px;text-align:left}.unified-hub-row small,.unified-group-row small{font-size:12px;opacity:.8;font-weight:400}.unified-group-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:none;color:inherit;border:0;border-bottom:1px solid #8799ad40;padding:12px 0;cursor:pointer}.unified-group-row:last-child{margin-bottom:10px}#unifiedEditor fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}

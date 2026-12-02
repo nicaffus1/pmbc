@@ -4,7 +4,7 @@ import {noticeRoute} from "./church-workflows.js";
 import { auth,db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { enablePush,pushSupport,mountPushPreferences } from "./push-client.js";
-import { mountSubstitutePreferences } from "./sunday-roster.js?v=121";
+import { mountSubstitutePreferences } from "./sunday-roster.js?v=122";
 let stopPreferences=()=>{};
 import {
  collection,doc,addDoc,setDoc,onSnapshot,serverTimestamp,updateDoc,query,where
@@ -201,22 +201,7 @@ export function mountNotifications(container,user,profile){
   '<section class="notification-phone-setting" id="notification-push"><label class="theme-toggle-row"><span><strong>Phone alerts</strong></span><input type="checkbox" role="switch" disabled aria-label="Phone alerts"></label><p class="section-note" role="status">Checking this device…</p></section>'+
   '<div class="notification-page-tabs" role="group" aria-label="Notification sections"><button type="button" data-notification-panel="inbox" aria-pressed="true">Inbox</button><button type="button" data-notification-panel="serve" aria-pressed="false">Willingness to Serve</button></div><div id="notification-inbox-panel">'+
   '<div id="notificationMessage" hidden></div>'+
-  (admin?'<details class="card notification-composer"><summary>+ New notification</summary>'+
-   '<form class="stack" id="notificationForm">'+
-   '<label>Title<input class="field" name="title" minlength="2" maxlength="100" placeholder="e.g. Church fellowship this Sunday" required></label>'+
-   '<label>Message<textarea class="field" name="body" rows="3" minlength="3" maxlength="500" placeholder="What would you like everyone to know?" required></textarea></label>'+
-   '<label>Send to<select class="field" name="audience"><option value="members">All approved members</option>'+
-   '<option value="admins">Administrators only</option></select></label>'+
-   '<details class="notification-more-options"><summary>More options</summary><label>Category<select class="field" name="kind"><option value="general">General</option>'+
-   '<option value="event">Upcoming event</option><option value="prayer">Prayer reminder</option>'+
-   '<option value="serve">Serve opportunity</option><option value="admin">Administration</option></select></label>'+
-   '<label>Open page (optional)<select class="field" name="linkTab">'+
-   '<option value="">No link</option><option value="home">Home</option>'+
-   '<option value="prayer">Prayer</option><option value="serve">Serve</option>'+
-   '<option value="more">More</option></select></label></details>'+
-   '<button class="button" type="submit">'+(senderConfigured()?'Send notification':'Post to inbox')+'</button>'+
-   (!senderConfigured()?'<p class="section-note">Phone delivery is unavailable. This will be saved to the inbox only.</p>':'')+
-   '</form></details>':"")+
+  (admin?'<a class="button outline" href="#admin-communications">Open Communications</a>':"")+
   '<section class="notification-inbox-section"><div class="notification-inbox-heading"><div><h2>Inbox</h2><p id="notificationCount" class="section-note">Loading…</p></div>'+
   '<div class="notification-filter" role="group" aria-label="Filter notifications">'+
   '<button type="button" class="selected" data-notification-filter="all" aria-pressed="true">All</button>'+

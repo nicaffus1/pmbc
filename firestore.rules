@@ -64,21 +64,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Legacy ministry groups retained as read-only migration sources.
     match /ministryGroupsAdmin/{scope}/groups/{groupId} {
-      function permitted() { return scope in ['prayer','missions','studies','bulletin','sermons','groups','hymns','worship','nursery','cc','needs','calendar'] && canEditPage(scope); }
-      allow read, delete: if permitted();
-      allow create, update: if permitted()
-        && request.resource.data.keys().hasOnly(['name','memberIds'])
-        && request.resource.data.keys().hasAll(['name','memberIds'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
-        && request.resource.data.memberIds is list && request.resource.data.memberIds.size() > 0 && request.resource.data.memberIds.size() <= 100;
+      allow read: if scope in ['prayer','missions','studies','bulletin','sermons','groups','hymns','worship','nursery','cc','needs','calendar'] && canEditPage(scope);
+      allow write: if false;
     }
-
     match /contactGroups/{groupId} {
+      // Unified group records; only the trusted Worker may mutate records.
       allow read: if isAdmin();
-      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['name','memberIds'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
-        && request.resource.data.memberIds is list && request.resource.data.memberIds.size() > 0;
+      allow write: if false;
+    }
+    match /groupMigration/{id} {
+      allow read, write: if false;
     }
 
     // In-app notifications. Only administrators may publish; all approved members
