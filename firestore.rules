@@ -839,6 +839,18 @@ service cloud.firestore {
     }
 
     // Members express willingness independently of administrator approval.
+    match /volunteerAlertPreferences/{uid} {
+      allow get: if approvedMember() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if approvedMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['interests','mutedRoles'])
+        && request.resource.data.keys().hasAll(['interests','mutedRoles'])
+        && request.resource.data.interests is list
+        && request.resource.data.interests.size() <= 20
+        && request.resource.data.interests.hasOnly(['nursery','cc','need:Meals','need:Groceries & Essentials','need:Transportation','need:Errands & Shopping','need:Home or yard','need:Home Repairs','need:Cleaning & Organizing','need:Moving & Heavy Lifting','need:Vehicle Help','need:Childcare','need:Elderly & Homebound Support','need:Hospital & Recovery Support','need:Bereavement Support','need:Clothing & Household Items','need:Church Projects & Maintenance','need:Event Setup & Cleanup','need:Technology Help','need:Other'])
+        && request.resource.data.mutedRoles is list && request.resource.data.mutedRoles.size() <= 100;
+      allow delete: if approvedMember() && request.auth.uid == uid;
+    }
     match /substitutePreferences/{uid} {
       allow get: if approvedMember() && (request.auth.uid == uid || canEditPage('worship'));
       allow list: if canEditPage('worship');
@@ -976,13 +988,14 @@ service cloud.firestore {
     match /automationSettings/current {
       allow read: if isAdmin();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['availability','substitutes','nursery','prayerFollowup','weeklyDigest','sundayReminder','wednesdayReminder','prayerReviewDays','digestDay'])
+        && request.resource.data.keys().hasOnly(['availability','substitutes','nursery','churchNeeds','prayerFollowup','weeklyDigest','sundayReminder','wednesdayReminder','prayerReviewDays','digestDay'])
         && request.resource.data.keys().hasAll(['availability','substitutes','nursery','prayerFollowup','weeklyDigest','sundayReminder','wednesdayReminder','prayerReviewDays','digestDay'])
         && request.resource.data.availability is bool
         && request.resource.data.substitutes is bool
         && request.resource.data.nursery is bool
         && request.resource.data.prayerFollowup is bool
         && request.resource.data.weeklyDigest is bool
+        && request.resource.data.get('churchNeeds',true) is bool
         && request.resource.data.sundayReminder in ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
         && request.resource.data.wednesdayReminder in ['Sunday','Monday','Tuesday']
         && request.resource.data.prayerReviewDays in [14,30,60,90]

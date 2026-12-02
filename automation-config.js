@@ -1,9 +1,9 @@
 // Shared browser/Worker configuration. No credentials.
-export const defaults=Object.freeze({availability:true,substitutes:true,nursery:true,prayerFollowup:true,weeklyDigest:true,sundayReminder:"Thursday",wednesdayReminder:"Monday",prayerReviewDays:30,digestDay:"Friday"});
+export const defaults=Object.freeze({availability:true,substitutes:true,nursery:true,churchNeeds:true,prayerFollowup:true,weeklyDigest:true,sundayReminder:"Thursday",wednesdayReminder:"Monday",prayerReviewDays:30,digestDay:"Friday"});
 export const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 export function settings(data={}){
  const result={...defaults};
- for(const k of ["availability","substitutes","nursery","prayerFollowup","weeklyDigest"])if(typeof data[k]==="boolean")result[k]=data[k];
+ for(const k of ["availability","substitutes","nursery","churchNeeds","prayerFollowup","weeklyDigest"])if(typeof data[k]==="boolean")result[k]=data[k];
  if(["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].includes(data.sundayReminder))result.sundayReminder=data.sundayReminder;
  if(["Sunday","Monday","Tuesday"].includes(data.wednesdayReminder))result.wednesdayReminder=data.wednesdayReminder;
  if(days.includes(data.digestDay))result.digestDay=data.digestDay;
@@ -22,3 +22,10 @@ export function isOpen(r={},w={}){return !w.substituteUid&&(!r.uid||w.unavailabl
 export function unanswered(r={},w){return !!r.uid&&!r.uid.startsWith("roster:")&&!w;}
 export function prayerRecipients(users){return [...users].filter(([,u])=>u.status==="approved"&&Array.isArray(u.pagePermissions)&&u.pagePermissions.includes("prayer")).map(([id])=>id);}
 export function stalePrayer(p,now,days){const stamp=Date.parse(p.updatedAt||p.createdAt||"");return p.status==="active"&&p.visibility==="members"&&Number.isFinite(stamp)&&stamp<=now-days*86400000;}
+
+// Volunteer alert subscriptions; older devices retain existing nursery notices.
+export const helpAlertCategories=["Meals","Groceries & Essentials","Transportation","Errands & Shopping","Home or yard","Home Repairs","Cleaning & Organizing","Moving & Heavy Lifting","Vehicle Help","Childcare","Elderly & Homebound Support","Hospital & Recovery Support","Bereavement Support","Clothing & Household Items","Church Projects & Maintenance","Event Setup & Cleanup","Technology Help","Other"];
+export const defaultVolunteerInterests=["nursery","cc"];
+export function volunteerInterests(pref){return Array.isArray(pref?.interests)?pref.interests:defaultVolunteerInterests;}
+export function nurseryAlertRecipients(users,prefs,openSlots){const kinds=new Set(openSlots.map(id=>id.endsWith("_cc")?"cc":"nursery"));return [...users].filter(([id,u])=>u.status==="approved"&&volunteerInterests(prefs.get(id)).some(k=>kinds.has(k))).map(([id])=>id);}
+export function needsAlertRecipients(users,prefs,needs,now){const categories=new Set(needs.filter(n=>n.status==="open"&&Number.isFinite(Date.parse(n.createdAt))&&Date.parse(n.createdAt)>now-86400000&&Date.parse(n.createdAt)<=now).map(n=>"need:"+n.category));return [...users].filter(([id,u])=>u.status==="approved"&&volunteerInterests(prefs.get(id)).some(k=>categories.has(k))).map(([id])=>id);}

@@ -1,5 +1,5 @@
 import {rosterRoute,nurseryRoute} from "../church-workflows.js";
-import {central,plus,next,nextMonth,monthlySlots,activeRoles,isOpen,unanswered,prayerRecipients,stalePrayer,settings} from "../automation-config.js";
+import {central,plus,next,nextMonth,monthlySlots,activeRoles,isOpen,unanswered,prayerRecipients,stalePrayer,settings,nurseryAlertRecipients,needsAlertRecipients} from "../automation-config.js";
 const BASE="https://nicaffus1.github.io/pmbc/";
 const idOf=d=>d.name.split("/").at(-1);
 function decode(v){if(!v)return null;if("stringValue" in v)return v.stringValue;if("booleanValue" in v)return v.booleanValue;if("integerValue" in v)return Number(v.integerValue);if("timestampValue" in v)return v.timestampValue;if("arrayValue" in v)return (v.arrayValue.values||[]).map(decode);if("mapValue" in v)return data(v.mapValue);return null;}
@@ -52,6 +52,7 @@ export async function scheduledAutomations(controller,env,api){
  if(clock.hour!==9||now.getUTCMinutes()!==0){await dispatch();return;}
  const date=clock.date,users=map(await query("users",filter("status","approved")));
  const approved=[...users.keys()],isApproved=id=>users.has(id);
+ const prefs=(cfg.nursery||cfg.churchNeeds)?map(await query("volunteerAlertPreferences")):new Map();
  const availabilityDay=cfg.availability&&(clock.day===cfg.sundayReminder||clock.day===cfg.wednesdayReminder);
  const digestDay=cfg.weeklyDigest&&clock.day===cfg.digestDay;
  if(availabilityDay||digestDay){
@@ -79,9 +80,10 @@ export async function scheduledAutomations(controller,env,api){
   let record=await get(path);
   // A missing next-month document is opened automatically. Existing drafts or closures are respected.
   if(!record){await commit([newDoc(path,{published:true,slots:{},allowedSlots:monthlySlots(month)})]);record=await get(path);}
-  if(data(record).published){const open=monthlySlots(month).filter(k=>!data(record).slots?.[k]?.uid).length;if(open)await publish("nursery",month,"Nursery & Children's Church signup","Choose a Sunday for "+month+". "+open+" spots are open. "+BASE+"#serve?section=nursery&month="+month,"serve","serve",[],"members",nurseryRoute(month));}
-  if(clock.day==="Thursday"){const cur=data(await get("nurseryMonths/"+current));const open=cur.published?monthlySlots(current).filter(k=>k.slice(0,10)>=date&&k.slice(0,10)<=plus(date,7)&&!cur.slots?.[k]?.uid).length:0;if(open)await publish("nursery",date,"Nursery volunteers needed",open+" upcoming nursery/Children's Church spots are still open. "+BASE+"#serve?section=nursery&month="+current,"serve","serve",[],"members",nurseryRoute(current));}
+  if(data(record).published){const open=monthlySlots(month).filter(k=>!data(record).slots?.[k]?.uid);if(open.length)await publish("nursery",month,"Nursery & Children's Church signup","A signup you follow has open spots for "+month+". Choose an available Sunday.","serve","serve",nurseryAlertRecipients(users,prefs,open),"targeted",nurseryRoute(month));}
+  if(clock.day==="Thursday"){const cur=data(await get("nurseryMonths/"+current));const open=cur.published?monthlySlots(current).filter(k=>k.slice(0,10)>=date&&k.slice(0,10)<=plus(date,7)&&!cur.slots?.[k]?.uid):[];if(open.length)await publish("nursery",date,"Nursery / Children's Church volunteers needed","A signup you follow has an upcoming opening. Open Serve to choose a date.","serve","serve",nurseryAlertRecipients(users,prefs,open),"targeted",nurseryRoute(current));}
  }
+ if(cfg.churchNeeds){const needs=(await query("helpRequests",filter("status","open"))).map(data);await publish("churchNeeds",date,"New Church Needs","New requests match your volunteer alert preferences. Open Church Needs to see how you can help.","serve","serve",needsAlertRecipients(users,prefs,needs,now.getTime()),"targeted","serve?section=needs");}
  // Only explicitly designated Prayer page administrators; no fallback to general admins.
  // Delegated page administrators may review member-visible prayers only.
  if(cfg.prayerFollowup&&clock.day==="Monday"){
