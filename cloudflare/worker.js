@@ -1,3 +1,4 @@
+import {full,permittedScopes,canAccessGroup,canChangeGroup,legacyId} from "../group-access.js";
 import {scopes,allowed,scopedRecipientIds} from "../ministry-permissions.js";
 import {noticeRoute,rosterRoute} from "../church-workflows.js";
 import {scheduledAutomations} from "./automations.js";
@@ -134,15 +135,65 @@ async function queryDocs(access,query){
  if(!Array.isArray(response))throw Error("Unexpected Firebase query result.");
  return response.flatMap(x=>x.document?[x.document]:[]);
 }
-function workerAllowed(profile,scope){return allowed({status:field(profile,"status"),role:field(profile,"role"),pagePermissions:(profile?.fields?.pagePermissions?.arrayValue?.values||[]).map(v=>v.stringValue)},scope);}
+function plainProfile(profile){return {status:field(profile,"status"),role:field(profile,"role"),pagePermissions:(profile?.fields?.pagePermissions?.arrayValue?.values||[]).map(v=>v.stringValue)};}
+function workerAllowed(profile,scope){return allowed(plainProfile(profile),scope);}
 const deny=(message,status=403)=>Object.assign(Error(message),{status});
 async function approvedRoster(access){const docs=await queryDocs(access,{from:[{collectionId:"users"}],where:{fieldFilter:{field:{fieldPath:"status"},op:"EQUAL",value:{stringValue:"approved"}}},limit:501});if(docs.length>500)throw deny("Member limit exceeded.",409);return docs.map(d=>({id:d.name.split("/").at(-1),name:String(field(d,"displayName")||"Member")}));}
+const strings=(d,k)=>(d?.fields?.[k]?.arrayValue?.values||[]).map(v=>v.stringValue).filter(v=>typeof v==="string");
+const arr=v=>({arrayValue:{values:v.map(stringValue=>({stringValue}))}});
+function groupData(d){return {id:d.name.split("/").at(-1),name:String(field(d,"name")||"Unnamed group"),memberIds:strings(d,"memberIds"),scopes:strings(d,"scopes"),version:d.updateTime||""};}
+async function migrateGroups(access,profile){
+ if(!full(profile))throw deny("Only full administrators can import existing groups.");
+ // Explicit one-time import, safe to retry. Source records remain read-only.
+ const marker=await optionalDoc(access,"groupMigration/v1");if(marker)return {done:true,imported:0};
+ let imported=0;
+ for(const scope of scopes){
+  const parent=DATABASE+"/ministryGroupsAdmin/"+scope;
+  const response=await firestore(parent+":runQuery",access,"POST",{structuredQuery:{from:[{collectionId:"groups"}],limit:501}});
+  const docs=response.flatMap(x=>x.document?[x.document]:[]);if(docs.length>500)throw deny("Too many legacy groups; manual migration required.",409);
+  for(const d of docs){
+   const g=groupData(d),id=legacyId(scope,g.id);
+   if(await optionalDoc(access,"contactGroups/"+encode(id)))continue;
+   const result=await firestore(DATABASE+"/contactGroups?documentId="+encode(id),access,"POST",{fields:{name:{stringValue:g.name},memberIds:arr(g.memberIds),scopes:arr([scope])}});
+   if(!result.exists)imported++;
+  }
+ }
+ await firestore(DATABASE+"/groupMigration?documentId=v1",access,"POST",{fields:{completed:{booleanValue:true}}});return {done:true,imported};
+}
+async function unifiedGroups(access,p){
+ if(!permittedScopes(p).length)throw deny("Administrative permission required.");
+ const marker=await optionalDoc(access,"groupMigration/v1");
+ const docs=await queryDocs(access,{from:[{collectionId:"contactGroups"}],limit:501});
+ if(docs.length>500)throw deny("Group limit exceeded.",409);
+ return {migrationPending:!marker,groups:docs.map(groupData).filter(g=>canAccessGroup(p,g)).map(g=>({...g,editable:canChangeGroup(p,g,g)}))};
+}
+async function saveUnifiedGroup(access,p,input){
+ if(!permittedScopes(p).length)throw deny("Administrative permission required.");
+ if(!await optionalDoc(access,"groupMigration/v1"))throw deny("Ask a full administrator to import existing groups first.",409);
+ const id=input.id||"",name=typeof input.name==="string"?input.name.trim():"";
+ if(id&&(typeof id!=="string"||!/^[a-zA-Z0-9_-]{1,160}$/.test(id)))throw deny("Invalid group.",400);
+ const oldDoc=id?await optionalDoc(access,"contactGroups/"+encode(id)):null;
+ if(id&&!oldDoc)throw deny("Group no longer exists.",404);
+ const old=oldDoc?groupData(oldDoc):null;
+ if(input.action==="delete"){
+  if(!old||!canChangeGroup(p,old,old))throw deny("Group management permission required.");
+  if(input.version!==old.version)throw deny("Group changed. Refresh before deleting.",409);
+  await firestore(DATABASE+"/contactGroups/"+encode(id)+"?currentDocument.updateTime="+encode(old.version),access,"DELETE");return {ok:true};
+ }
+ if(!name||name.length>80||!Array.isArray(input.scopes)||input.scopes.some(s=>!scopes.includes(s))||!Array.isArray(input.memberIds)||input.memberIds.some(v=>typeof v!=="string"))throw deny("Invalid group details.",400);
+ const accessScopes=[...new Set(input.scopes)],next={scopes:accessScopes};
+ if(!canChangeGroup(p,old,next))throw deny("Group management permission required.");
+ const roster=await approvedRoster(access),memberIds=scopedRecipientIds(input.memberIds,roster.map(x=>x.id));if(!memberIds.length||memberIds.length>100)throw deny("Select 1–100 approved members.",400);
+ const fields={name:{stringValue:name},memberIds:arr(memberIds),scopes:arr(accessScopes)};
+ if(old){if(input.version!==old.version)throw deny("Group changed. Refresh before saving.",409);await firestore(DATABASE+"/contactGroups/"+encode(id)+"?currentDocument.updateTime="+encode(old.version),access,"PATCH",{fields});return {id};}
+ const result=await firestore(DATABASE+"/contactGroups",access,"POST",{fields});return {id:result.name.split("/").at(-1)};
+}
 async function scopedNotice(access,uid,profile,input){
  const {scope,target,requestId,month}=input;if(!workerAllowed(profile,scope))throw deny("Ministry permission required.");
- if(typeof target!=="string"||! /^(person|group):[^/]{1,128}$/.test(target)||typeof requestId!=="string"||! /^[a-f0-9-]{36}$/.test(requestId))throw deny("Invalid recipient or request.",400);
+ if(typeof target!=="string"||! /^(person|group):[^/]{1,160}$/.test(target)||typeof requestId!=="string"||! /^[a-f0-9-]{36}$/.test(requestId))throw deny("Invalid recipient or request.",400);
  const title=typeof input.title==="string"?input.title.trim():"",body=typeof input.body==="string"?input.body.trim():"";if(title.length<2||title.length>100||body.length<3||body.length>500)throw deny("Check message length.",400);
  const approved=await approvedRoster(access),[kind,...rest]=target.split(":"),key=rest.join(":");let ids;
- if(kind==="person")ids=[key];else{const group=await optionalDoc(access,"ministryGroupsAdmin/"+scope+"/groups/"+encode(key));if(!group)throw deny("Ministry group not found.",404);ids=(group.fields?.memberIds?.arrayValue?.values||[]).map(v=>v.stringValue);}
+ if(kind==="person")ids=[key];else{const group=await optionalDoc(access,"contactGroups/"+encode(key));if(!group||!canAccessGroup(plainProfile(profile),groupData(group)))throw deny("Group not found or access denied.",404);if(!full(plainProfile(profile))&&!groupData(group).scopes.includes(scope))throw deny("Group is outside this ministry.",403);ids=strings(group,"memberIds");}
  const recipients=scopedRecipientIds(ids,approved.map(p=>p.id));if(!recipients.length||recipients.length>100)throw deny("Choose 1–100 approved recipients.",400);
  const id="ministry-"+uid+"-"+requestId;if(id.length>100)throw deny("Invalid sender identifier.",400);
  const routes={prayer:"prayer",worship:"serve",nursery:"serve",cc:"serve",needs:"serve",bulletin:"bulletin",calendar:"calendar",sermons:"more",missions:"more",studies:"more",groups:"more",hymns:"more"};
@@ -333,7 +384,7 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message","/groups-list","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
@@ -344,6 +395,9 @@ export default{
    if(membershipRequest?(field(profile,"status")!=="pending"||field(profile,"role")!=="member"):field(profile,"status")!=="approved")return cors(fail(403,"Membership status does not permit this action."),origin);
    const path=new URL(request.url).pathname;
    if(path==="/ministry-members"){if(!workerAllowed(profile,input.scope))return cors(fail(403,"Ministry permission required."),origin);return cors(json({members:await approvedRoster(access)}),origin);}
+   if(path==="/groups-list")return cors(json(await unifiedGroups(access,plainProfile(profile))),origin);
+   if(path==="/groups-save")return cors(json(await saveUnifiedGroup(access,plainProfile(profile),input)),origin);
+   if(path==="/groups-import")return cors(json(await migrateGroups(access,plainProfile(profile))),origin);
    if(path==="/ministry-message")return cors(json(await scopedNotice(access,uid,profile,input)),origin);
    let notificationId,notice;
    if(membershipRequest||["/roster-alert","/substitute-request"].includes(new URL(request.url).pathname)){
