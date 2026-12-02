@@ -1,3 +1,4 @@
+import {validMonth} from "./church-workflows.js";
 import {db} from "./firebase.js";
 import {doc,onSnapshot,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -12,6 +13,7 @@ export function mountBusinessMeetings(target,user,profile){
  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"numeric",day:"numeric"}).formatToParts(new Date());
  let month=new Date(Date.UTC(Number(parts.find(p=>p.type==="year").value),Number(parts.find(p=>p.type==="month").value)-1,1,12));
  if(Number(parts.find(p=>p.type==="day").value)>1+(7-month.getUTCDay())%7)month.setUTCMonth(month.getUTCMonth()+1);
+ const requested=new URLSearchParams(location.hash.split("?")[1]||"").get("month");if(validMonth(requested))month=new Date(requested+"-01T12:00:00Z");
  let data={},loaded=false,busy=false,dirty=false,message="";
  const key=()=>month.toISOString().slice(0,7);
  const meeting=()=>{const d=new Date(month);d.setUTCDate(1+(7-d.getUTCDay())%7);return d.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"});};

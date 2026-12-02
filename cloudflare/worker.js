@@ -1,3 +1,4 @@
+import {noticeRoute,rosterRoute} from "../church-workflows.js";
 import {scheduledAutomations} from "./automations.js";
 import {settings} from "../automation-config.js";
 import {createRemoteJWKSet,jwtVerify,importPKCS8,SignJWT} from "jose";
@@ -103,7 +104,7 @@ async function rosterNotice(access,uid,profile,input){
  const raw=event+"|"+date+"|"+role+"|"+(event==="request"?uid:event==="approval"?requester:"")+"|"+version;
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
  const id="roster-"+hash;
- const fields={title:{stringValue:title},body:{stringValue:body},audience:{stringValue:audience},kind:{stringValue:"serve"},linkTab:{stringValue:"serve"},active:{booleanValue:true},createdBy:{stringValue:uid},createdAt:{timestampValue:new Date().toISOString()}};
+ const fields={title:{stringValue:title},body:{stringValue:body},audience:{stringValue:audience},kind:{stringValue:"serve"},linkTab:{stringValue:"serve"},linkRoute:{stringValue:rosterRoute(date,role)},active:{booleanValue:true},createdBy:{stringValue:uid},createdAt:{timestampValue:new Date().toISOString()}};
  if(audience==="targeted")fields.recipientIds={arrayValue:{values:recipients.map(v=>({stringValue:v}))}};
  const saved=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});
  return {id,notice:saved.exists?await firestore(DATABASE+"/notifications/"+id,access):saved};
@@ -155,8 +156,7 @@ async function eligibleTokens(access,audience,recipients){
  return [...unique].sort();
 }
 async function sendOne(access,token,notice,id){
- const tab=["home","prayer","serve","more","notifications"].includes(field(notice,"linkTab"))
-  ?field(notice,"linkTab"):"notifications";
+ const tab=noticeRoute({linkTab:field(notice,"linkTab"),linkRoute:field(notice,"linkRoute"),body:field(notice,"body")})||"notifications";
  const body={
   message:{
    token,

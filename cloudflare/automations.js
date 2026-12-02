@@ -1,3 +1,4 @@
+import {rosterRoute,nurseryRoute} from "../church-workflows.js";
 import {central,plus,next,nextMonth,monthlySlots,activeRoles,isOpen,unanswered,prayerRecipients,stalePrayer,settings} from "../automation-config.js";
 const BASE="https://nicaffus1.github.io/pmbc/";
 const idOf=d=>d.name.split("/").at(-1);
@@ -22,10 +23,10 @@ export async function scheduledAutomations(controller,env,api){
  const newDoc=(path,obj)=>({update:{name:docName(path),fields:fields(obj)},currentDocument:{exists:false}});
  const patch=(path,obj,doc)=>({update:{name:docName(path),fields:fields(obj)},updateMask:{fieldPaths:Object.keys(obj)},currentDocument:{updateTime:doc.updateTime}});
  // Atomic inbox + delivery queue: duplicate cron invocations cannot create duplicate notices.
- async function publish(type,key,title,body,kind,linkTab,recipientIds,audience="targeted"){
+ async function publish(type,key,title,body,kind,linkTab,recipientIds,audience="targeted",linkRoute=""){
   const id="auto-"+type+"-"+key,recipients=uniq(recipientIds||[]);
   if(audience!=="members"&&!recipients.length)return;
-  const notice={title,body:body.slice(0,500),kind,linkTab,audience,active:true,createdBy:"system",...(audience==="members"?{}:{recipientIds:recipients})};
+  const notice={title,body:body.slice(0,500),kind,linkTab,...(linkRoute?{linkRoute}:{}),audience,active:true,createdBy:"system",...(audience==="members"?{}:{recipientIds:recipients})};
   const write=newDoc("notifications/"+id,notice);write.update.fields.createdAt={timestampValue:now.toISOString()};
   await commit([write,newDoc("automationOutbox/"+id,{state:"pending",type,cursor:"",created:now.toISOString(),sent:0,failed:0})]);
  }
@@ -59,7 +60,7 @@ export async function scheduledAutomations(controller,env,api){
    if(!cfg.availability||clock.day!==day)continue;
    const serviceDate=next(date,weekday),week=map(await query("sundayWeeks/"+serviceDate+"/roles"));
    const recipients=activeRoles(template,serviceDate,weekday).filter(p=>unanswered(regular.get(p.id),week.get(p.id))).map(p=>regular.get(p.id).uid).filter(isApproved);
-   await publish("availability",serviceDate,label+" availability reminder","Please confirm your availability for "+label+" "+serviceDate+" in Serve. If you cannot serve, mark Unavailable.","serve","serve",recipients);
+   await publish("availability",serviceDate,label+" availability reminder","Please confirm your availability for "+label+" "+serviceDate+" in Serve. If you cannot serve, mark Unavailable.","serve","serve",recipients,"targeted",rosterRoute(serviceDate));
   }
   if(digestDay){
    const end=plus(date,7),sun=next(date,0),wed=next(date,3);
@@ -70,7 +71,7 @@ export async function scheduledAutomations(controller,env,api){
    const a=announcements.map(data).filter(v=>v.expiresOn>=date);
    const b=data(bulletin);
    const body=bodyText(["Sunday "+sun+" • Wednesday "+wed,openings+" worship positions open; "+nurseryOpen+" nursery/CC spots open; "+needs.length+" church needs.",b.published&&b.date>=date&&b.date<end?"Sunday bulletin available.":"",...e.slice(0,2).map(v=>v.startsAt.slice(5,10)+" "+v.title),...a.slice(0,2).map(v=>v.title),"Open Providence for details."]);
-   await publish("weeklyDigest",date,"This week at Providence",body,"general","home",[],"members");
+   await publish("weeklyDigest",date,"This week at Providence",body,"general","home",[],"members","calendar");
   }
  }
  if(cfg.nursery){
@@ -78,8 +79,8 @@ export async function scheduledAutomations(controller,env,api){
   let record=await get(path);
   // A missing next-month document is opened automatically. Existing drafts or closures are respected.
   if(!record){await commit([newDoc(path,{published:true,slots:{},allowedSlots:monthlySlots(month)})]);record=await get(path);}
-  if(data(record).published){const open=monthlySlots(month).filter(k=>!data(record).slots?.[k]?.uid).length;if(open)await publish("nursery",month,"Nursery & Children's Church signup","Choose a Sunday for "+month+". "+open+" spots are open. "+BASE+"#serve?section=nursery&month="+month,"serve","serve",[],"members");}
-  if(clock.day==="Thursday"){const cur=data(await get("nurseryMonths/"+current));const open=cur.published?monthlySlots(current).filter(k=>k.slice(0,10)>=date&&k.slice(0,10)<=plus(date,7)&&!cur.slots?.[k]?.uid).length:0;if(open)await publish("nursery",date,"Nursery volunteers needed",open+" upcoming nursery/Children's Church spots are still open. "+BASE+"#serve?section=nursery&month="+current,"serve","serve",[],"members");}
+  if(data(record).published){const open=monthlySlots(month).filter(k=>!data(record).slots?.[k]?.uid).length;if(open)await publish("nursery",month,"Nursery & Children's Church signup","Choose a Sunday for "+month+". "+open+" spots are open. "+BASE+"#serve?section=nursery&month="+month,"serve","serve",[],"members",nurseryRoute(month));}
+  if(clock.day==="Thursday"){const cur=data(await get("nurseryMonths/"+current));const open=cur.published?monthlySlots(current).filter(k=>k.slice(0,10)>=date&&k.slice(0,10)<=plus(date,7)&&!cur.slots?.[k]?.uid).length:0;if(open)await publish("nursery",date,"Nursery volunteers needed",open+" upcoming nursery/Children's Church spots are still open. "+BASE+"#serve?section=nursery&month="+current,"serve","serve",[],"members",nurseryRoute(current));}
  }
  // Only explicitly designated Prayer page administrators; no fallback to general admins.
  // Delegated page administrators may review member-visible prayers only.

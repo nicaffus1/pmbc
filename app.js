@@ -1,10 +1,14 @@
+import {mountChurchCalendar} from "./church-schedule.js";
+import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
+import {mountDirectory,unmountDirectory} from "./member-directory.js";
+let stopChurchCalendar=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
 import { membersPage, mountMembers } from "./member-admin.js?v=102";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { mountPrayer, unmountPrayer } from "./prayer.js?v=110";
-import { mountBulletin, unmountBulletin } from "./bulletin.js?v=92";
+import { mountBulletin, unmountBulletin } from "./bulletin.js?v=118";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
 import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js";
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
@@ -12,7 +16,7 @@ import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
 import { mountServe, unmountServe } from "./serve.js";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
-import { mountNotifications, unmountNotifications } from "./notifications.js?v=117";
+import { mountNotifications, unmountNotifications } from "./notifications.js?v=118";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";
@@ -235,7 +239,7 @@ function account() {
  <div><span class="muted">Membership Status</span><p>${badge(isApproved()?"Approved":profile?.status==="rejected"?"Not Approved":"Pending Approval")}</p></div>
  ${!isApproved()?'<p class="muted">An administrator must approve your account before private church content becomes available.</p>':''}
  ${isAdmin()?'<button class="button" id="reviewBtn">Review Member Requests</button>':''}
- <button class="button outline" id="signOut">Sign Out</button></div>`;
+ <button class="button outline" id="signOut">Sign Out</button></div>${isApproved()?welcomeMarkup():""}`;
 }
 function appearanceCard(){
  return ` <section class="card appearance-card" aria-label="Appearance settings">
@@ -271,6 +275,8 @@ function connect() {
  row("missions","Missions &amp; Missionaries","#missions")+'</section>'+
  '<section class="card more-menu-group"><h2>Get Connected</h2>'+
  row("church","Plan Your Visit","#visitor")+
+ row("church","Church Calendar","#calendar")+
+ (isApproved()?row("groups","Member Directory","#directory"):"")+
  (!isApproved()?row("account",user?"View Membership Status":"Member Sign In","#account"):"")+
  '</section></div>';
 }
@@ -320,13 +326,14 @@ function adminView() {
  <button class="button outline" id="backToAccount">Back to Account</button>
  ${list || '<p class="muted">No pending membership requests.</p>'}`;
 }
-const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, business, help, care, admin:adminHub, answered, account:accountPage};
+const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, business, help, care, admin:adminHub, answered, calendar:()=>'<div id="church-calendar"></div>',directory:()=>'<div id="member-directory"></div>', account:accountPage};
 function navigate(next) {
  const route = next.split("?")[0];
  section = Object.hasOwn(views,route)?route:"home";render();
  if(section==="account"&&new URLSearchParams(next.split("?")[1]).get("review")==="membership"&&isAdmin())loadReview();
 }
 function render(){
+ stopChurchCalendar();stopChurchCalendar=()=>{};unmountDirectory();
  unmountPrayer();
  unmountBulletin();
  unmountResourceHub();
@@ -341,11 +348,14 @@ function render(){
  unmountDailyVerse();
  unmountFacebookPosts();
  screen.innerHTML=views[section]();
+ if(section==="calendar")stopChurchCalendar=mountChurchCalendar(screen.querySelector("#church-calendar"),user,profile);
+ if(section==="directory")mountDirectory(screen.querySelector("#member-directory"),user,profile);
+ if(section==="account"&&isApproved())mountWelcome(screen,user,profile);
  if(section==="admin"&&isAdmin())mountAutomationHub(screen.querySelector(".compact-management-hub"));
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
  if(section==="videos") mountVideos(true,canEditPage("sermons"));
- if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),canEditPage("bulletin"));
+ if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),canEditPage("bulletin"),isApproved());
  if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,canEditPage(section),isApproved());
  if(section==="business") mountBusinessMeetings(screen.querySelector("#business-root"),user,profile);
  if(section==="help") mountHelpBoard(screen.querySelector("#help-root"),user,profile);
@@ -354,7 +364,7 @@ function render(){
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {members:"more",visitor:"connect",help:"serve",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
+ const parentTab = {calendar:"connect",directory:"connect",members:"more",visitor:"connect",help:"serve",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);
