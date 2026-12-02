@@ -1,3 +1,4 @@
+import {scopes,allowed,scopedRecipientIds} from "../ministry-permissions.js";
 import {noticeRoute,rosterRoute} from "../church-workflows.js";
 import {scheduledAutomations} from "./automations.js";
 import {settings} from "../automation-config.js";
@@ -73,7 +74,7 @@ const rosterRoles={"adult":"Adult Sunday School","young-adult":"Young Adult Sund
 async function rosterNotice(access,uid,profile,input){
  const {event,date,role,requester}=input;
  if(typeof role!=="string"||(!Object.hasOwn(rosterRoles,role)&&!/^custom-[a-f0-9-]{36}$/.test(role))||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","absence","broadcast","filled"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
- const admin=field(profile,"role")==="admin";
+ const fullAdmin=field(profile,"role")==="admin",admin=fullAdmin||workerAllowed(profile,"worship");
  const [regular,week,template]=await Promise.all([optionalDoc(access,"sundayRoles/"+role),optionalDoc(access,"sundayWeeks/"+date+"/roles/"+role),optionalDoc(access,"sundayTemplate/"+role)]);
  if((!template&&!Object.hasOwn(rosterRoles,role))||(field(template,"start")&&date<field(template,"start"))||(field(template,"end")&&date>=field(template,"end")))throw Object.assign(Error("Position is not scheduled for this service."),{status:409});
  const vacant=!field(week,"substituteUid")&&(!field(regular,"uid")||field(week,"unavailable")===true);
@@ -98,7 +99,7 @@ async function rosterNotice(access,uid,profile,input){
   else if(!vacant||(!admin&&(event!=="vacancy"||field(regular,"uid")!==uid||field(week,"unavailable")!==true)))throw Object.assign(Error("Only a current vacancy may be announced."),{status:403});
   title=service+" position open";body=label+" needs a volunteer on "+when+". Open Serve to request the role.";
   if(event==="absence"){title=service+" service absence";body=String(field(regular,"name")||"The regular member")+" is unavailable for "+label+" on "+when+"."+(vacant?" A substitute is needed.":" A substitute is already assigned.");}
-  if(event==="broadcast"){audience="members";version=input.broadcastId;if(typeof version!=="string"||!/^[-a-zA-Z0-9]{10,80}$/.test(version))throw Object.assign(Error("Invalid broadcast."),{status:400});}
+  if(event==="broadcast"){if(!fullAdmin)throw Object.assign(Error("Only full administrators may notify the whole church."),{status:403});audience="members";version=input.broadcastId;if(typeof version!=="string"||!/^[-a-zA-Z0-9]{10,80}$/.test(version))throw Object.assign(Error("Invalid broadcast."),{status:400});}
   else{const backups=await optionalDoc(access,"sundayBackups/"+role);const admins=await queryDocs(access,{from:[{collectionId:"users"}],where:{fieldFilter:{field:{fieldPath:"role"},op:"EQUAL",value:{stringValue:"admin"}}},limit:500});recipients=[...new Set([...(backups?.fields?.uids?.arrayValue?.values||[]).map(v=>v.stringValue),...admins.filter(a=>field(a,"status")==="approved").map(a=>a.name.split("/").at(-1))].filter(v=>typeof v==="string"&&(v!==uid||admins.some(a=>a.name.endsWith("/"+v)&&field(a,"status")==="approved"))))];version=(week?.updateTime||"none")+"-"+(regular?.updateTime||"none");if(!recipients.length)return null;}
  }
  const raw=event+"|"+date+"|"+role+"|"+(event==="request"?uid:event==="approval"?requester:"")+"|"+version;
@@ -132,6 +133,23 @@ async function queryDocs(access,query){
  const response=await firestore(DATABASE+":runQuery",access,"POST",{structuredQuery:query});
  if(!Array.isArray(response))throw Error("Unexpected Firebase query result.");
  return response.flatMap(x=>x.document?[x.document]:[]);
+}
+function workerAllowed(profile,scope){return allowed({status:field(profile,"status"),role:field(profile,"role"),pagePermissions:(profile?.fields?.pagePermissions?.arrayValue?.values||[]).map(v=>v.stringValue)},scope);}
+const deny=(message,status=403)=>Object.assign(Error(message),{status});
+async function approvedRoster(access){const docs=await queryDocs(access,{from:[{collectionId:"users"}],where:{fieldFilter:{field:{fieldPath:"status"},op:"EQUAL",value:{stringValue:"approved"}}},limit:501});if(docs.length>500)throw deny("Member limit exceeded.",409);return docs.map(d=>({id:d.name.split("/").at(-1),name:String(field(d,"displayName")||"Member")}));}
+async function scopedNotice(access,uid,profile,input){
+ const {scope,target,requestId,month}=input;if(!workerAllowed(profile,scope))throw deny("Ministry permission required.");
+ if(typeof target!=="string"||! /^(person|group):[^/]{1,128}$/.test(target)||typeof requestId!=="string"||! /^[a-f0-9-]{36}$/.test(requestId))throw deny("Invalid recipient or request.",400);
+ const title=typeof input.title==="string"?input.title.trim():"",body=typeof input.body==="string"?input.body.trim():"";if(title.length<2||title.length>100||body.length<3||body.length>500)throw deny("Check message length.",400);
+ const approved=await approvedRoster(access),[kind,...rest]=target.split(":"),key=rest.join(":");let ids;
+ if(kind==="person")ids=[key];else{const group=await optionalDoc(access,"ministryGroupsAdmin/"+scope+"/groups/"+encode(key));if(!group)throw deny("Ministry group not found.",404);ids=(group.fields?.memberIds?.arrayValue?.values||[]).map(v=>v.stringValue);}
+ const recipients=scopedRecipientIds(ids,approved.map(p=>p.id));if(!recipients.length||recipients.length>100)throw deny("Choose 1–100 approved recipients.",400);
+ const id="ministry-"+uid+"-"+requestId;if(id.length>100)throw deny("Invalid sender identifier.",400);
+ const routes={prayer:"prayer",worship:"serve",nursery:"serve",cc:"serve",needs:"serve",bulletin:"bulletin",calendar:"calendar",sermons:"more",missions:"more",studies:"more",groups:"more",hymns:"more"};
+ const linkRoute=["nursery","cc"].includes(scope)&&typeof month==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?"serve?section=nursery&month="+month:scope==="needs"?"serve?section=needs":routes[scope];
+ const fields={title:{stringValue:title},body:{stringValue:body},audience:{stringValue:"targeted"},kind:{stringValue:"general"},linkTab:{stringValue:routes[scope]},linkRoute:{stringValue:linkRoute},scope:{stringValue:scope},recipientIds:{arrayValue:{values:recipients.map(v=>({stringValue:v}))}},active:{booleanValue:true},createdBy:{stringValue:uid},createdAt:{timestampValue:new Date().toISOString()}};
+ const result=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});
+ if(result.exists)throw deny("This message was already submitted.",409);return {id,recipients:recipients.length};
 }
 async function eligibleTokens(access,audience,recipients){
  const users=await queryDocs(access,{
@@ -315,7 +333,7 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request","/membership-request"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
@@ -324,6 +342,9 @@ export default{
    const profile=await firestore(DATABASE+"/users/"+encode(uid),access);
    const membershipRequest=new URL(request.url).pathname==="/membership-request";
    if(membershipRequest?(field(profile,"status")!=="pending"||field(profile,"role")!=="member"):field(profile,"status")!=="approved")return cors(fail(403,"Membership status does not permit this action."),origin);
+   const path=new URL(request.url).pathname;
+   if(path==="/ministry-members"){if(!workerAllowed(profile,input.scope))return cors(fail(403,"Ministry permission required."),origin);return cors(json({members:await approvedRoster(access)}),origin);}
+   if(path==="/ministry-message")return cors(json(await scopedNotice(access,uid,profile,input)),origin);
    let notificationId,notice;
    if(membershipRequest||["/roster-alert","/substitute-request"].includes(new URL(request.url).pathname)){
     const event=membershipRequest?await membershipRequestNotice(access,uid,profile):new URL(request.url).pathname==="/substitute-request"?await substituteRequestNotice(access,uid,profile,input):await rosterNotice(access,uid,profile,input);
@@ -332,8 +353,8 @@ export default{
    }else{
     notificationId=input.notificationId;
     if(typeof notificationId!=="string"||!(/^[A-Za-z0-9_-]{10,100}$/.test(notificationId)))return cors(fail(400,"Invalid notification request."),origin);
-    if(field(profile,"role")!=="admin")return cors(fail(403,"Only approved PMBC administrators can send push alerts."),origin);
     notice=await firestore(DATABASE+"/notifications/"+encode(notificationId),access);
+    if(field(profile,"role")!=="admin"&&(!workerAllowed(profile,field(notice,"scope"))||field(notice,"audience")!=="targeted"||!notificationId.startsWith("ministry-")))return cors(fail(403,"Ministry notification permission required."),origin);
     if(field(notice,"createdBy")!==uid||field(notice,"active")!==true)return cors(fail(403,"You can send only your own active administrator notices."),origin);
    }
    const audience=field(notice,"audience");

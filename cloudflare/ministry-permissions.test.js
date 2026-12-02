@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {allowed,managed,canManageSlot,scopedRecipientIds} from "../ministry-permissions.js";
+test("delegated scopes are isolated",()=>{const p={status:"approved",role:"member",pagePermissions:["cc"]};assert.equal(allowed(p,"cc"),true);assert.equal(allowed(p,"nursery"),false);assert.equal(allowed(p,"worship"),false);assert.equal(canManageSlot(p,"2026-12-06_cc"),true);assert.equal(canManageSlot(p,"2026-12-06_nursery"),false);assert.equal(managed(p).length,1);});
+test("unapproved or unknown scope denied",()=>{assert.equal(allowed({status:"removed",role:"admin"},"cc"),false);assert.equal(allowed({status:"approved",role:"admin"},"membership"),false);});
+test("recipient filter rejects removed and duplicates",()=>assert.deepEqual(scopedRecipientIds(["a","b","a"],["a"]),["a"]));

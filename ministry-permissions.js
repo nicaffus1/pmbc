@@ -1,0 +1,6 @@
+export const ministryPermissions=[["prayer","Prayer & Answered Prayers","prayer"],["worship","Worship Services","serve"],["nursery","Nursery","serve?section=nursery&scope=nursery"],["cc","Children’s Church","serve?section=nursery&scope=cc"],["needs","Church Needs","serve?section=needs"],["bulletin","Sunday Bulletin","bulletin"],["calendar","Church Calendar","calendar"],["sermons","Sermons","videos"],["missions","Missions","missions"],["studies","Bible Study & Discipleship","studies"],["groups","Ministry Groups","groups"],["hymns","Digital Hymnal","hymns"]];
+export const scopes=ministryPermissions.map(x=>x[0]);
+export function allowed(profile,scope){return profile?.status==="approved"&&scopes.includes(scope)&&(profile.role==="admin"||Array.isArray(profile.pagePermissions)&&profile.pagePermissions.includes(scope));}
+export function managed(profile){return ministryPermissions.filter(([key])=>allowed(profile,key));}
+export function canManageSlot(profile,id){return typeof id==="string"&&/^\d{4}-\d{2}-\d{2}_(nursery|cc)$/.test(id)&&allowed(profile,id.split("_").at(-1));}
+export function scopedRecipientIds(groupIds,approvedIds){const approved=new Set(approvedIds);return [...new Set(groupIds)].filter(id=>approved.has(id));}
