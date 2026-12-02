@@ -194,3 +194,6 @@
 .accessible-mode *, .accessible-mode *::before,.accessible-mode *::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
 @media(max-width:360px){.accessible-mode main{padding-inline:12px}.accessible-mode #screen .nursery-slot-actions{flex:1 1 100%;justify-content:flex-start}.accessible-mode .bottom button{font-size:15px!important}}
 @media print{.accessible-mode #screen{font-size:initial}.accessible-mode .bottom{display:none}}
+
+/* Notification tabs: separate inbox and volunteer alert settings. */
+#notification-serve-panel #substitute-preferences>.section-note:first-child{font-size:13px;margin:0 0 12px;line-height:1.55}#notification-serve-panel [data-save-preferences]{width:100%;margin-top:16px}#notifications-root .notification-inbox-heading h2{font-size:16px}#notification-inbox-panel .notification-phone-setting{margin-bottom:12px}.accessible-mode #notifications-root .notification-page-tabs button{min-height:48px;font-size:18px!important}.accessible-mode #notification-serve-panel #substitute-preferences .sub-preference-row{min-height:48px}.accessible-mode #notifications-root .notification-phone-setting input[role=switch]{transform:none}

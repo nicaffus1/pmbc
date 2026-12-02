@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
-import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roster.js?v=101";
-import { sendPhonePush } from "./notifications.js?v=103";
+import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roster.js?v=128";
+import { sendPhonePush } from "./notifications.js?v=128";
 import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 import {ministryPermissions} from "./ministry-permissions.js";
@@ -14,7 +14,7 @@ export async function mountMembers(root) {
  let members, preferences=new Map(), approvals=new Map(), roles=[];
  const substituteBox=root.querySelector("#substitute-permission-options");
  const pendingFor=id=>roles.filter(r=>(preferences.get(id)||[]).includes(r.id)&&!(approvals.get(r.id)||[]).includes(id));
- function drawSubstitutes(){const id=member.value;substituteBox.replaceChildren();for(const [group,label] of preferenceGroups){const entries=roles.filter(r=>r.group===group);if(!entries.length)continue;const h=document.createElement("h3");h.textContent=label;substituteBox.append(h);for(const r of entries){const row=document.createElement("label"),box=document.createElement("input"),span=document.createElement("span");box.type="checkbox";box.value=r.id;box.checked=(approvals.get(r.id)||[]).includes(id);box.disabled=!members?.has(id);span.textContent=r.label; if((preferences.get(id)||[]).includes(r.id)&&!box.checked){const small=document.createElement("small");small.textContent=" · Requested";span.append(small);}row.append(box,span);substituteBox.append(row);}}root.querySelector("#save-substitute-permissions").disabled=!members?.has(id);}
+ function drawSubstitutes(){const id=member.value;substituteBox.replaceChildren();for(const [group,label] of preferenceGroups){const entries=roles.filter(r=>r.group===group);if(!entries.length)continue;const h=document.createElement("h3");h.textContent=label;substituteBox.append(h);for(const r of entries){const row=document.createElement("label"),box=document.createElement("input"),span=document.createElement("span");box.type="checkbox";box.value=r.id;box.checked=(approvals.get(r.id)||[]).includes(id);box.disabled=!members?.has(id);span.textContent=r.label; if((preferences.get(id)||[]).includes(r.id)&&!box.checked){const small=document.createElement("small");small.textContent=" · Requested alerts";span.append(small);}row.append(box,span);substituteBox.append(row);}}root.querySelector("#save-substitute-permissions").disabled=!members?.has(id);}
  const directory=root.querySelector("#member-directory-list"),search=root.querySelector("#member-directory-search"),permissionBox=root.querySelector("#page-permission-options"),filter=root.querySelector("#member-directory-filter"),pager=root.querySelector("#member-directory-pager"),editor=root.querySelector("#member-profile-editor");
  let page=0,expanded="",pageSize=15;
  function drawPending(){const count=[...members.keys()].reduce((n,id)=>n+pendingFor(id).length,0);root.querySelector("#substitute-pending-count").textContent=count+" pending substitute approval"+(count===1?"":"s");}
