@@ -4,7 +4,7 @@ import {noticeRoute} from "./church-workflows.js";
 import { auth,db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { enablePush,pushSupport,mountPushPreferences } from "./push-client.js";
-import { mountSubstitutePreferences } from "./sunday-roster.js?v=122";
+import { mountSubstitutePreferences } from "./sunday-roster.js?v=128";
 let stopPreferences=()=>{};
 import {
  collection,doc,addDoc,setDoc,onSnapshot,serverTimestamp,updateDoc,query,where
@@ -160,7 +160,7 @@ function checkPushSupport(){
  }).catch(()=>{});
 }
 function click(event){
- const tab=event.target.closest("[data-notification-panel]");if(tab){const serve=tab.dataset.notificationPanel==="serve";root.querySelector("#notification-inbox-panel").hidden=serve;root.querySelector("#notification-serve-panel").hidden=!serve;root.querySelectorAll("[data-notification-panel]").forEach(b=>b.setAttribute("aria-pressed",String(b===tab)));return;}
+ const tab=event.target.closest("[data-notification-panel]");if(tab){const serve=tab.dataset.notificationPanel==="alerts";root.querySelector("#notification-inbox-panel").hidden=serve;root.querySelector("#notification-serve-panel").hidden=!serve;root.querySelectorAll("[data-notification-panel]").forEach(b=>b.setAttribute("aria-pressed",String(b===tab)));return;}
  const filter=event.target.closest("[data-notification-filter]");if(filter){inboxFilter=filter.dataset.notificationFilter;render();return;}
  const phone=event.target.closest("[data-notification-send]");
  if(phone){sendExisting(phone.dataset.notificationSend);return;}
@@ -198,19 +198,19 @@ export function mountNotifications(container,user,profile){
   return;
  }
  root.innerHTML='<h1>Notifications</h1>'+
+  '<div class="notification-page-tabs" role="group" aria-label="Notification sections"><button type="button" data-notification-panel="inbox" aria-pressed="true">Inbox</button><button type="button" data-notification-panel="alerts" aria-pressed="false">Volunteer Alerts</button></div><div id="notification-inbox-panel">'+
   '<section class="notification-phone-setting" id="notification-push"><label class="theme-toggle-row"><span><strong>Phone alerts</strong></span><input type="checkbox" role="switch" disabled aria-label="Phone alerts"></label><p class="section-note" role="status">Checking this device…</p></section>'+
-  '<div class="notification-page-tabs" role="group" aria-label="Notification sections"><button type="button" data-notification-panel="inbox" aria-pressed="true">Inbox</button><button type="button" data-notification-panel="serve" aria-pressed="false">Willingness to Serve</button></div><div id="notification-inbox-panel">'+
   '<div id="notificationMessage" hidden></div>'+
   (admin?'<a class="button outline" href="#admin-communications">Open Communications</a>':"")+
-  '<section class="notification-inbox-section"><div class="notification-inbox-heading"><div><h2>Inbox</h2><p id="notificationCount" class="section-note">Loading…</p></div>'+
+  '<section class="notification-inbox-section"><div class="notification-inbox-heading"><div><h2>Received Notifications</h2><p id="notificationCount" class="section-note">Loading…</p></div>'+
   '<div class="notification-filter" role="group" aria-label="Filter notifications">'+
   '<button type="button" class="selected" data-notification-filter="all" aria-pressed="true">All</button>'+
   '<button type="button" data-notification-filter="unread" aria-pressed="false">Unread</button></div></div>'+
-  '<div id="notification-items" aria-live="polite"><p class="muted">Loading notifications…</p></div></section></div><section id="notification-serve-panel" class="card" hidden><h2>Willingness to Serve</h2><div id="substitute-preferences"></div></section>';
+  '<div id="notification-items" aria-live="polite"><p class="muted">Loading notifications…</p></div></section></div><section id="notification-serve-panel" class="card" hidden><div id="substitute-preferences"></div></section>';
  mountPushPreferences(root.querySelector("#notification-push"),user,profile);
  stopPreferences=mountSubstitutePreferences(root.querySelector("#substitute-preferences"),user,profile);
  root.addEventListener("click",click);
- if(new URLSearchParams(location.hash.split("?")[1]||"").get("panel")==="serve")root.querySelector('[data-notification-panel="serve"]').click();
+ if(["serve","alerts"].includes(new URLSearchParams(location.hash.split("?")[1]||"").get("panel")))root.querySelector('[data-notification-panel="alerts"]').click();
  root.querySelector("#notificationForm")?.addEventListener("submit",submit);
  const token=seq;
  const jobs=admin?[["all",query(collection(db,"notifications"),where("audience","in",["members","admins","targeted","person"]))],["targeted",query(collection(db,"notifications"),where("recipientIds","array-contains",uid))]]:

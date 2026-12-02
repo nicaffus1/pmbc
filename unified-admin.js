@@ -3,7 +3,7 @@ import {collection,addDoc,serverTimestamp} from "https://www.gstatic.com/firebas
 import {managed} from "./ministry-permissions.js";
 import {full,canChangeGroup} from "./group-access.js";
 import {ministryMembers,unifiedGroups,saveGroup,importGroups,ministryMessage} from "./ministry-client.js";
-import {sendPhonePush} from "./notifications.js?v=122";
+import {sendPhonePush} from "./notifications.js?v=128";
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const back='<a class="workflow-row" href="#admin">‹ Management Hub</a>';
 export function hubMarkup(profile,attention=""){const m=managed(profile);if(!m.length)return '<p>Administrator access required.</p>';const rows=[...(full(profile)?[["Members","Membership & permissions","members"]]:[]),["Groups","Create & manage groups","admin-groups"],["Communications","Messages & push notifications","admin-communications"],...(m.some(([s])=>["worship","nursery","cc","needs","calendar"].includes(s))?[["Scheduling","Services, volunteers & calendar","admin-scheduling"]]:[]),...(m.some(([s])=>!["worship","nursery","cc","needs","calendar"].includes(s))?[["Church Content","Bulletin, prayer & resources","admin-content"]]:[]),...(full(profile)?[["Automations","Automatic reminders & scheduling","admin-automations"]]:[])];return '<div class="compact-management-hub"><h1>Management Hub</h1>'+attention+'<section class="card management-section">'+rows.map(([t,d,r])=>'<a class="management-row unified-hub-row" href="#'+r+'"><span><strong>'+t+'</strong><small>'+d+'</small></span><span aria-hidden="true">›</span></a>').join("")+'</section></div>';}
