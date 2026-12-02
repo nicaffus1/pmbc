@@ -4,7 +4,7 @@ import {collection,doc,addDoc,onSnapshot,query,where,serverTimestamp,updateDoc,s
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let root=null,user=null,profile=null,stops=[],requests=new Map(),responseStops=new Map(),responses=new Map(),seen=new Set(),message="",embedded=false;
 const approved=()=>!!user&&profile?.status==="approved";
-const admin=()=>approved()&&profile?.role==="admin";
+const admin=()=>approved()&&(profile?.role==="admin"||profile?.pagePermissions?.includes("needs"));
 function draw(){
  if(!root)return;
  const expanded=new Set([...root.querySelectorAll("details[data-need][open]")].map(el=>el.dataset.need));

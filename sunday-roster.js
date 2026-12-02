@@ -1,3 +1,4 @@
+import {ministryMembers} from "./ministry-client.js";
 import {validDate,weekday,roleId} from "./church-workflows.js";
 import { db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
@@ -43,7 +44,7 @@ export function mountSubstitutePreferences(root,user,profile){
 }
 export function mountSundayRoster(root,user,profile){
  if(!root)return ()=>{};
- const admin=profile.role==="admin",route=new URLSearchParams(location.hash.split("?")[1]||""),requestedDate=route.get("date"),requestedRole=roleId(route.get("role"))?route.get("role"):"";let service=route.get("service")==="Wednesday"?"Wednesday":"Sunday", day=validDate(requestedDate)&&weekday(requestedDate)===(service==="Wednesday"?3:0)?requestedDate:nextService(service==="Wednesday"?3:0), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, backupReady=false, preferences=new Map(), preferenceStop=()=>{}, feedback="", template=new Map(), templateReady=false, templateStop=()=>{};
+ const fullAdmin=profile.role==="admin",admin=fullAdmin||profile.pagePermissions?.includes("worship"),route=new URLSearchParams(location.hash.split("?")[1]||""),requestedDate=route.get("date"),requestedRole=roleId(route.get("role"))?route.get("role"):"";let service=route.get("service")==="Wednesday"?"Wednesday":"Sunday", day=validDate(requestedDate)&&weekday(requestedDate)===(service==="Wednesday"?3:0)?requestedDate:nextService(service==="Wednesday"?3:0), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, backupReady=false, preferences=new Map(), preferenceStop=()=>{}, feedback="", template=new Map(), templateReady=false, templateStop=()=>{};
  const sunday=()=>nextService(service==="Wednesday"?3:0);
  const groupLabels={school:"Sunday School",worship:"Worship Service",teachers:"Teachers",meals:"Midweek Meal Providers"};
  const groups=()=>service==="Wednesday"?["teachers","meals"]:["school","worship"];
@@ -80,7 +81,7 @@ export function mountSundayRoster(root,user,profile){
   if(!admin)return "";
   const selected=new Set(backups.get(id)||[]);
   const registered=members.filter(m=>!m.id.startsWith("roster:")).sort((a,b)=>Number((preferences.get(b.id)||[]).includes(id))-Number((preferences.get(a.id)||[]).includes(id))||a.name.localeCompare(b.name));
-  return '<details data-backup-panel="'+id+'" class="roster-backups"><summary>Approved Substitutes ('+selected.size+')</summary><p class="muted">Approved substitutes are notified when a position opens and may accept directly. First acceptance fills the position. Phone alerts require enabled notifications.</p>'+registered.map(m=>'<label style="display:block"><input type="checkbox" data-backup-role="'+id+'" value="'+esc(m.id)+'" '+(selected.has(m.id)?"checked":"")+' '+(busy?"disabled":"")+'>'+esc(m.name)+((preferences.get(m.id)||[]).includes(id)?' <small class="muted">· Willing to serve</small>':"")+'</label>').join("")+'<button type="button" data-save-backups="'+id+'" '+(busy?"disabled":"")+'>Save approved substitutes</button></details>'+(!uid&&day>=sunday()?'<button type="button" data-broadcast="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">Notify all members of opening</button>':"");
+  return '<details data-backup-panel="'+id+'" class="roster-backups"><summary>Approved Substitutes ('+selected.size+')</summary><p class="muted">Approved substitutes are notified when a position opens and may accept directly. First acceptance fills the position. Phone alerts require enabled notifications.</p>'+registered.map(m=>'<label style="display:block"><input type="checkbox" data-backup-role="'+id+'" value="'+esc(m.id)+'" '+(selected.has(m.id)?"checked":"")+' '+(busy?"disabled":"")+'>'+esc(m.name)+((preferences.get(m.id)||[]).includes(id)?' <small class="muted">· Willing to serve</small>':"")+'</label>').join("")+'<button type="button" data-save-backups="'+id+'" '+(busy?"disabled":"")+'>Save approved substitutes</button></details>'+(fullAdmin&&!uid&&day>=sunday()?'<button type="button" data-broadcast="'+id+'" '+(busy?"disabled":"")+' style="margin-top:8px">Notify all members of opening</button>':"");
  }
  const requestRef=(date,id,uid)=>doc(db,"sundayRequests",date+"_"+id+"_"+uid);
  function requestUI(id,uid){
@@ -146,7 +147,7 @@ export function mountSundayRoster(root,user,profile){
   const id=b.dataset.saveBackups, uids=[...root.querySelectorAll('input[data-backup-role="'+id+'"]:checked')].map(x=>x.value);
   save(()=>setDoc(doc(db,"sundayBackups",id),{uids}));return;
  }
- if(admin&&b.dataset.broadcast){
+ if(fullAdmin&&b.dataset.broadcast){
   const id=b.dataset.broadcast;if(actual(id).uid||!confirm("Notify all approved members of this opening?"))return;
   save(()=>alertRoster("broadcast",date,id));return;
  }
@@ -166,11 +167,11 @@ export function mountSundayRoster(root,user,profile){
   save(async()=>{await runTransaction(db,async tx=>{
    const req=await tx.get(target);if(!req.exists()||req.data().status!=="pending")throw Error("Request is no longer pending.");
    if(b.dataset.decline){tx.update(target,{status:"declined"});return;}
-   const rr=await tx.get(ref(p.role)), ww=await tx.get(weekRef(p.role,date)), person=await tx.get(doc(db,"users",p.uid));
+   const rr=await tx.get(ref(p.role)), ww=await tx.get(weekRef(p.role,date));const person=members.find(m=>m.id===p.uid);
    const r=rr.data()||{},w=ww.data()||{};
    if(w.substituteUid||(!w.unavailable&&r.uid))throw Error("This position is already filled.");
-   if(person.data()?.status!=="approved")throw Error("Member is no longer approved.");
-   tx.set(weekRef(p.role,date),{unavailable:true,substituteUid:p.uid,substituteName:person.data().displayName});
+   if(!person)throw Error("Member is no longer approved.");
+   tx.set(weekRef(p.role,date),{unavailable:true,substituteUid:p.uid,substituteName:person.name});
    tx.update(target,{status:"approved"});
   });if(b.dataset.approve){await alertRoster("approval",date,p.role,p.uid);await alertRoster("filled",date,p.role); }});return;
  }
@@ -181,7 +182,7 @@ export function mountSundayRoster(root,user,profile){
  const stop=onSnapshot(collection(db,"sundayRoles"),s=>{regular=new Map(s.docs.map(d=>[d.id,d.data()]));ready=true;render();},()=>{error="Sunday roster unavailable. Please contact an administrator.";render();});
  backupStop=onSnapshot(admin?collection(db,"sundayBackups"):query(collection(db,"sundayBackups"),where("uids","array-contains",user.uid)),snap=>{backups=new Map(snap.docs.map(d=>[d.id,d.data().uids||[]]));backupReady=true;render();},()=>{error="Unable to load approved substitute assignments.";render();});
  if(admin)preferenceStop=onSnapshot(collection(db,"substitutePreferences"),snap=>{preferences=new Map(snap.docs.map(d=>[d.id,d.data().roles||[]]));render();},()=>{feedback="Unable to load member substitute preferences.";render();});
- if(admin)Promise.all([getDocs(collection(db,"users")),getDocs(collection(db,"rosterMembers"))]).then(([s,m])=>{members=s.docs.filter(d=>d.data().status==="approved").map(d=>({id:d.id,name:d.data().displayName||"Member"})).concat(m.docs.map(d=>({id:"roster:"+d.id,name:d.data().name}))).sort((a,b)=>a.name.localeCompare(b.name));render();}).catch(()=>{error="Unable to load approved members.";render();});
+ if(admin)Promise.all([fullAdmin?getDocs(collection(db,"users")).then(s=>s.docs.filter(d=>d.data().status==="approved").map(d=>({id:d.id,name:d.data().displayName||"Member"}))):ministryMembers("worship"),getDocs(collection(db,"rosterMembers"))]).then(([s,m])=>{members=s.concat(m.docs.map(d=>({id:"roster:"+d.id,name:d.data().name}))).sort((a,b)=>a.name.localeCompare(b.name));render();}).catch(()=>{error="Unable to load approved members.";render();});
  templateStop=onSnapshot(collection(db,"sundayTemplate"),snap=>{template=new Map(snap.docs.map(d=>[d.id,d.data()]));templateReady=true;render();},()=>{error="Unable to load service template.";render();});
  watchWeek();
  return ()=>{disposed=true;stop();weekStop();requestStop();backupStop();preferenceStop();templateStop();root.removeEventListener("click",click);root.removeEventListener("change",change);};

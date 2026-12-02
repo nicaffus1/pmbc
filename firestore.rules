@@ -59,9 +59,19 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 80
         && request.resource.data.createdAt == request.time;
 
-      allow update: if isAdmin() && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pagePermissions']) || (request.resource.data.pagePermissions is list && request.resource.data.pagePermissions.size() <= 7 && request.resource.data.pagePermissions.hasOnly(['prayer','missions','studies','bulletin','sermons','groups','hymns']) && resource.data.status == 'approved' && request.resource.data.status == 'approved' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagePermissions']))) && (request.resource.data.status != 'removed' ||
+      allow update: if isAdmin() && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pagePermissions']) || (request.resource.data.pagePermissions is list && request.resource.data.pagePermissions.size() <= 12 && request.resource.data.pagePermissions.hasOnly(['prayer','missions','studies','bulletin','sermons','groups','hymns','worship','nursery','cc','needs','calendar']) && resource.data.status == 'approved' && request.resource.data.status == 'approved' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagePermissions']))) && (request.resource.data.status != 'removed' ||
         (resource.data.status == 'approved' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
       allow delete: if false;
+    }
+
+    match /ministryGroupsAdmin/{scope}/groups/{groupId} {
+      function permitted() { return scope in ['prayer','missions','studies','bulletin','sermons','groups','hymns','worship','nursery','cc','needs','calendar'] && canEditPage(scope); }
+      allow read, delete: if permitted();
+      allow create, update: if permitted()
+        && request.resource.data.keys().hasOnly(['name','memberIds'])
+        && request.resource.data.keys().hasAll(['name','memberIds'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.memberIds is list && request.resource.data.memberIds.size() > 0 && request.resource.data.memberIds.size() <= 100;
     }
 
     match /contactGroups/{groupId} {
@@ -253,12 +263,12 @@ service cloud.firestore {
           && data.timeZone == 'America/Chicago'
           && data.active is bool;
       }
-      allow get, list: if resource.data.active == true || isAdmin();
-      allow create: if isAdmin() && validEvent(request.resource.data)
+      allow get, list: if resource.data.active == true || canEditPage('calendar');
+      allow create: if canEditPage('calendar') && validEvent(request.resource.data)
         && request.resource.data.active == true
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin() && validEvent(request.resource.data)
+      allow update: if canEditPage('calendar') && validEvent(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['title','description','location','startsAt','endsAt','active']);
       allow delete: if false;
@@ -630,14 +640,14 @@ service cloud.firestore {
           && data.createdAt is timestamp && data.updatedAt == request.time;
       }
       allow get, list: if approvedMember() &&
-        (resource.data.status == 'open' || resource.data.authorId == request.auth.uid || isAdmin());
+        (resource.data.status == 'open' || resource.data.authorId == request.auth.uid || canEditPage('needs'));
       allow create: if approvedMember() && validHelp(request.resource.data)
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.authorName == get(userPath(request.auth.uid)).data.displayName
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time;
       allow update: if approvedMember() &&
-        (resource.data.authorId == request.auth.uid || isAdmin())
+        (resource.data.authorId == request.auth.uid || canEditPage('needs'))
         && validHelp(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && resource.data.status == 'open'
@@ -650,7 +660,7 @@ service cloud.firestore {
           return get(/databases/$(database)/documents/helpRequests/$(requestId)).data;
         }
         allow get, list: if approvedMember() &&
-          (request.auth.uid == memberId || parentHelp().authorId == request.auth.uid || isAdmin());
+          (request.auth.uid == memberId || parentHelp().authorId == request.auth.uid || canEditPage('needs'));
         allow create: if approvedMember()
           && request.auth.uid == memberId
           && parentHelp().status == 'open'
@@ -759,15 +769,15 @@ service cloud.firestore {
           && (d.end == '' || d.start == '' || d.start <= d.end);
       }
       allow read: if approvedMember();
-      allow create: if isAdmin() && validTemplate()
+      allow create: if canEditPage('worship') && validTemplate()
         && ((defaultSundayRole(id) && request.resource.data.start == '' && request.resource.data.end != '')
           || (id.matches('^custom-[a-f0-9-]{36}$') && request.resource.data.start != '' && request.resource.data.end == ''));
-      allow update: if isAdmin() && validTemplate()
+      allow update: if canEditPage('worship') && validTemplate()
         && resource.data.end == '' && request.resource.data.end != ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['end']);
     }
     match /rosterMembers/{memberId} {
-      allow read: if isAdmin();
+      allow read: if canEditPage('worship');
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['name'])
         && request.resource.data.name is string
@@ -791,7 +801,7 @@ service cloud.firestore {
     }
     match /sundayRoles/{id} {
       allow read: if approvedMember();
-      allow create, update: if isAdmin() && sundayRole(id)
+      allow create, update: if canEditPage('worship') && sundayRole(id)
         && request.resource.data.keys().hasOnly(['uid','name'])
         && rosterPerson(request.resource.data.uid, request.resource.data.name);
     }
@@ -820,11 +830,11 @@ service cloud.firestore {
       }
       allow read: if approvedMember();
       allow create: if validWeek() && (
-        (isAdmin() && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName))
+        (canEditPage('worship') && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName))
         || (ownRole() && request.resource.data.substituteUid == '' && request.resource.data.substituteName == '')
         || approvedSubstituteClaim());
       allow update: if validWeek() && (
-        (isAdmin() && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName))
+        (canEditPage('worship') && rosterPerson(request.resource.data.substituteUid,request.resource.data.substituteName))
         || (ownRole() && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unavailable'])
           || (request.resource.data.unavailable == false
             && request.resource.data.substituteUid == '' && request.resource.data.substituteName == '')))
@@ -833,8 +843,8 @@ service cloud.firestore {
 
     // Members express willingness independently of administrator approval.
     match /substitutePreferences/{uid} {
-      allow get: if approvedMember() && (request.auth.uid == uid || isAdmin());
-      allow list: if isAdmin();
+      allow get: if approvedMember() && (request.auth.uid == uid || canEditPage('worship'));
+      allow list: if canEditPage('worship');
       allow create, update: if approvedMember() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['roles','requestId','requestedRoles'])
         && request.resource.data.keys().hasAll(['roles'])
@@ -851,8 +861,8 @@ service cloud.firestore {
       allow delete: if approvedMember() && request.auth.uid == uid;
     }
     match /sundayBackups/{role} {
-      allow read: if isAdmin() || (approvedMember() && request.auth.uid in resource.data.uids);
-      allow create, update: if isAdmin() && sundayRole(role)
+      allow read: if canEditPage('worship') || (approvedMember() && request.auth.uid in resource.data.uids);
+      allow create, update: if canEditPage('worship') && sundayRole(role)
         && request.resource.data.keys().hasOnly(['uids'])
         && request.resource.data.uids is list
         && request.resource.data.uids.size() <= 100;
@@ -868,7 +878,7 @@ service cloud.firestore {
           || (exists(week) && get(week).data.unavailable == true));
     }
     match /sundayRequests/{requestId} {
-      allow read: if isAdmin() || (approvedMember() && resource.data.uid == request.auth.uid);
+      allow read: if canEditPage('worship') || (approvedMember() && resource.data.uid == request.auth.uid);
       allow create: if approvedMember()
         && request.resource.data.keys().hasOnly(['date','role','uid','name','status'])
         && request.resource.data.keys().hasAll(['date','role','uid','name','status'])
@@ -883,7 +893,7 @@ service cloud.firestore {
         && sundayVacant(request.resource.data.date, request.resource.data.role);
       allow delete: if approvedMember() && resource.data.uid == request.auth.uid
         && resource.data.status == 'pending';
-      allow update: if isAdmin() && resource.data.status == 'pending'
+      allow update: if canEditPage('worship') && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && (request.resource.data.status == 'declined'
           || (request.resource.data.status == 'approved'
@@ -945,6 +955,31 @@ service cloud.firestore {
             && after[id].uid == request.auth.uid
             && after[id].name == get(userPath(request.auth.uid)).data.displayName)
           || (id in before && before[id].uid == request.auth.uid && !(id in after)));
+      }
+      function slotManager(id) {
+        return id is string && ((id.matches('^' + month + '-(0[1-9]|[12][0-9]|3[01])_nursery
+      allow create: if isAdmin() && validSchedule();
+      allow update: if validSchedule() && (isAdmin() || delegatedSlotChange() || (approvedMember() && validMemberChange()));
+      allow delete: if false;
+    }
+
+) && canEditPage('nursery'))
+          || (id.matches('^' + month + '-0[1-7]_cc
+      allow create: if isAdmin() && validSchedule();
+      allow update: if validSchedule() && (isAdmin() || (approvedMember() && validMemberChange()));
+      allow delete: if false;
+    }
+
+) && canEditPage('cc')));
+      }
+      function delegatedSlotChange() {
+        let id = request.resource.data.get('lastChanged', '');
+        let after = request.resource.data.slots;
+        return slotManager(id) && id in resource.data.allowedSlots
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots','lastChanged'])
+          && after.diff(resource.data.slots).affectedKeys().hasOnly([id])
+          && (!(id in after) || (after[id].keys().hasOnly(['uid','name']) && after[id].keys().hasAll(['uid','name'])
+            && after[id].uid != '' && !after[id].uid.matches('^roster:.*') && rosterPerson(after[id].uid,after[id].name)));
       }
       allow read: if approvedMember();
       allow create: if isAdmin() && validSchedule();

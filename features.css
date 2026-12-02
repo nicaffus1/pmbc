@@ -124,3 +124,6 @@
 .nursery-invite-secondary{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nursery-card .nursery-invitation .button:disabled{opacity:.55}
 .nursery-card .nursery-invite-feedback{padding:9px;border-radius:8px;background:#8799ad18;overflow-wrap:anywhere}
+
+/* Delegated ministry administration */
+.ministry-member-choices{max-height:230px;overflow:auto;display:grid;gap:6px;padding:8px;border:1px solid #8799ad55;border-radius:8px}.ministry-member-choices label{display:flex;align-items:center;gap:8px;min-height:32px}.ministry-action-pair{display:grid;gap:8px;grid-template-columns:1fr 1fr}.ministry-action-pair .button{font-size:13px;min-height:44px}.compact-management-hub details>summary{cursor:pointer;padding:8px 0}

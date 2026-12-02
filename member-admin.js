@@ -3,7 +3,8 @@ import { rosterDefinitions, preferenceGroups, nextService } from "./sunday-roste
 import { sendPhonePush } from "./notifications.js?v=103";
 import { collection, doc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-const pagePermissions=[["prayer","Prayer & Answered Prayers"],["missions","Missions"],["studies","Bible Study & Discipleship"],["bulletin","Sunday Bulletin"],["sermons","Sermons"],["groups","Ministry Groups"],["hymns","Digital Hymnal"]];
+import {ministryPermissions} from "./ministry-permissions.js";
+const pagePermissions=ministryPermissions.map(([key,label])=>[key,label]);
 function option(value, label) { return new Option(label, value); }
 
 export async function mountMembers(root) {

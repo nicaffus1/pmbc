@@ -1,9 +1,12 @@
+import {mountCalendarAdmin} from "./calendar-admin.js";
+import {managed} from "./ministry-permissions.js";
+import {delegatedHubMarkup,mountMinistryAdmin} from "./ministry-admin.js";
 import {mountChurchCalendar} from "./church-schedule.js";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
 let stopChurchCalendar=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
-import { membersPage, mountMembers } from "./member-admin.js?v=102";
+import { membersPage, mountMembers } from "./member-admin.js?v=121";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
@@ -14,9 +17,9 @@ import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
-import { mountServe, unmountServe } from "./serve.js?v=120";
+import { mountServe, unmountServe } from "./serve.js?v=121";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
-import { mountNotifications, unmountNotifications } from "./notifications.js?v=118";
+import { mountNotifications, unmountNotifications } from "./notifications.js?v=121";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";
@@ -185,13 +188,13 @@ function business(){return '<div id="business-root"></div>';}
 function help(){return '<div id="help-root"></div>';}
 function care(){return '<div id="care-root"></div>';}
 function adminHub(){
- if(!isAdmin())return '<article class="card">Administrator access is required.</article>';
+ if(!isAdmin())return managed(profile).length?delegatedHubMarkup(profile):'<article class="card">Administrator access is required.</article>';
  const groups=[
- ["People & care",[["Members & Groups","#members"],["Member Approvals","#account?review=membership"],["Care & Follow-Up","#care"]]],
+ ["People & care",[["Members & Groups","#members"],["Ministry Administration","#ministry-admin?scope=nursery"],["Member Approvals","#account?review=membership"],["Care & Follow-Up","#care"]]],
  ["Services & communication",[["Volunteer Scheduling","#serve"],["Nursery & CC","#serve?section=nursery"],["Church Needs","#serve?section=needs"],["Announcements & Notifications","#notifications"],["Sunday Bulletin","#bulletin"]]],
  ["Ministry resources",[["Missions","#missions"],["Discipleship","#studies"],["Ministry Groups","#groups"],["Hymnal","#hymns"]]]
  ];
- return '<div class="compact-management-hub"><span class="eyebrow">Church administration</span><h1>Management Hub</h1>'+automationHubMarkup()+groups.map(([heading,links])=>'<section class="card management-section"><h2>'+heading+'</h2>'+links.map(([label,href])=>'<a class="management-row" href="'+href+'"><strong>'+label+'</strong><span aria-hidden="true">›</span></a>').join("")+'</section>').join("")+'</div>';
+ return '<div class="compact-management-hub"><span class="eyebrow">Church administration</span><h1>Management Hub</h1>'+automationHubMarkup()+'<details class="card management-section"><summary><strong>Ministry groups &amp; communications</strong></summary>'+managed(profile).map(([key,label])=>'<a class="management-row" href="#ministry-admin?scope='+key+'"><strong>'+escapeHTML(label)+'</strong><span>›</span></a>').join("")+'</details>'+groups.map(([heading,links])=>'<section class="card management-section"><h2>'+heading+'</h2>'+links.map(([label,href])=>'<a class="management-row" href="'+href+'"><strong>'+label+'</strong><span aria-hidden="true">›</span></a>').join("")+'</section>').join("")+'</div>';
 }
 function visitor(){return `<section class="visitor-intro"><span class="eyebrow">Welcome to Providence</span><h1>Plan Your Visit</h1><p>We would be glad to worship with you at Providence Missionary Baptist Church in Center, Texas.</p></section>
  <article class="card"><h2>Come Visit</h2><p><strong>Providence Missionary Baptist Church</strong></p>
@@ -297,7 +300,7 @@ function more() {
  return '<div class="compact-more"><h1>More</h1><div class="more-quick-actions"><button type="button" id="sharePmbcApp" class="more-quick-action">'+icon("share")+'<strong>Share App</strong></button><a class="more-quick-action" href="https://giv.li/amnptg" target="_blank" rel="noopener noreferrer" aria-label="Give securely through Givelify">'+icon("giving")+'<strong>Giving</strong></a></div><p class="section-note" id="sharePmbcStatus" role="status" aria-live="polite"></p>'+
  '<section class="card more-menu-group"><h2>Church Life</h2>'+(isApproved()?row("calendar","Business Meetings","#business"):"")+row("music","Digital Hymnal","#hymns")+'</section>'+
  '<section class="card more-menu-group"><h2>Information</h2>'+expand("contact","Contact Us",contactUs())+expand("church","Church Information",churchInfo())+row("globe","Church Website","https://www.providence.center/",true)+'</section>'+
- (isAdmin()?'<section class="card more-menu-group"><h2>Administration</h2>'+row("settings","Management Hub","#admin")+'</section>':"")+'<p class="more-menu-footer">Providence Missionary Baptist Church</p></div>';
+ (managed(profile).length?'<section class="card more-menu-group"><h2>Administration</h2>'+row("settings","Management Hub","#admin")+'</section>':"")+'<p class="more-menu-footer">Providence Missionary Baptist Church</p></div>';
 }
 async function sharePmbcApp(){
  const url="https://nicaffus1.github.io/pmbc/#home";
@@ -326,7 +329,7 @@ function adminView() {
  <button class="button outline" id="backToAccount">Back to Account</button>
  ${list || '<p class="muted">No pending membership requests.</p>'}`;
 }
-const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, business, help, care, admin:adminHub, answered, calendar:()=>'<div id="church-calendar"></div>',directory:()=>'<div id="member-directory"></div>', account:accountPage};
+const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, business, help, care, admin:adminHub,"ministry-admin":()=>'<div id="ministry-admin-root"></div>', answered, calendar:()=>'<div id="church-calendar"></div><div id="calendar-admin"></div>',directory:()=>'<div id="member-directory"></div>', account:accountPage};
 function navigate(next) {
  const route = next.split("?")[0];
  section = Object.hasOwn(views,route)?route:"home";render();
@@ -348,9 +351,10 @@ function render(){
  unmountDailyVerse();
  unmountFacebookPosts();
  screen.innerHTML=views[section]();
- if(section==="calendar")stopChurchCalendar=mountChurchCalendar(screen.querySelector("#church-calendar"),user,profile);
+ if(section==="calendar"){stopChurchCalendar=mountChurchCalendar(screen.querySelector("#church-calendar"),user,profile);mountCalendarAdmin(screen.querySelector("#calendar-admin"),user,profile);}
  if(section==="directory")mountDirectory(screen.querySelector("#member-directory"),user,profile);
  if(section==="account"&&isApproved())mountWelcome(screen,user,profile);
+ if(section==="ministry-admin")mountMinistryAdmin(screen.querySelector("#ministry-admin-root"),user,profile);
  if(section==="admin"&&isAdmin())mountAutomationHub(screen.querySelector(".compact-management-hub"));
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
@@ -364,7 +368,7 @@ function render(){
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {calendar:"connect",directory:"connect",members:"more",visitor:"connect",help:"serve",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
+ const parentTab = {"ministry-admin":"more",calendar:"connect",directory:"connect",members:"more",visitor:"connect",help:"serve",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);
