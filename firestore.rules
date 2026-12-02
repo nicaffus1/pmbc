@@ -89,10 +89,10 @@ service cloud.firestore {
       }
       // Server-generated individual notices use audience='person' and a
       // recipientId. Client users cannot create these via Firestore.
-      allow get, list: if isAdmin() ||
+      allow get, list: if (isAdmin() && resource.data.audience in ['members','admins','targeted','person']) ||
         (approvedMember() && resource.data.audience == 'members') ||
-        (approvedMember() && request.auth.uid in resource.data.recipientIds) ||
-        (approvedMember() && resource.data.recipientId == request.auth.uid);
+        (approvedMember() && request.auth.uid in resource.data.get('recipientIds', [])) ||
+        (approvedMember() && resource.data.get('recipientId', '') == request.auth.uid);
       allow create: if isAdmin()
         && (validNotice(request.resource.data) || (request.resource.data.audience == 'targeted'
           && request.resource.data.recipientIds is list && request.resource.data.recipientIds.size() > 0
@@ -104,6 +104,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
       allow update: if isAdmin()
+        && (resource.data.audience != 'prayer-review' || request.auth.uid in resource.data.get('recipientIds', []))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
         && request.resource.data.active is bool;
       allow delete: if false;
@@ -951,6 +952,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /automationSettings/current {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['availability','substitutes','nursery','prayerFollowup','weeklyDigest','sundayReminder','wednesdayReminder','prayerReviewDays','digestDay'])
+        && request.resource.data.keys().hasAll(['availability','substitutes','nursery','prayerFollowup','weeklyDigest','sundayReminder','wednesdayReminder','prayerReviewDays','digestDay'])
+        && request.resource.data.availability is bool
+        && request.resource.data.substitutes is bool
+        && request.resource.data.nursery is bool
+        && request.resource.data.prayerFollowup is bool
+        && request.resource.data.weeklyDigest is bool
+        && request.resource.data.sundayReminder in ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+        && request.resource.data.wednesdayReminder in ['Sunday','Monday','Tuesday']
+        && request.resource.data.prayerReviewDays in [14,30,60,90]
+        && request.resource.data.digestDay in ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+      allow delete: if false;
+    }
+    match /automationOutbox/{id} { allow read: if isAdmin(); allow write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }

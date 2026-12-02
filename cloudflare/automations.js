@@ -1,0 +1,90 @@
+import {central,plus,next,nextMonth,monthlySlots,activeRoles,isOpen,unanswered,prayerRecipients,stalePrayer,settings} from "../automation-config.js";
+const BASE="https://nicaffus1.github.io/pmbc/";
+const idOf=d=>d.name.split("/").at(-1);
+function decode(v){if(!v)return null;if("stringValue" in v)return v.stringValue;if("booleanValue" in v)return v.booleanValue;if("integerValue" in v)return Number(v.integerValue);if("timestampValue" in v)return v.timestampValue;if("arrayValue" in v)return (v.arrayValue.values||[]).map(decode);if("mapValue" in v)return data(v.mapValue);return null;}
+const data=d=>Object.fromEntries(Object.entries(d?.fields||{}).map(([k,v])=>[k,decode(v)]));
+function encode(v){if(typeof v==="string")return {stringValue:v};if(typeof v==="boolean")return {booleanValue:v};if(typeof v==="number")return {integerValue:String(v)};if(Array.isArray(v))return {arrayValue:{values:v.map(encode)}};if(v&&typeof v==="object")return {mapValue:{fields:fields(v)}};throw Error("Invalid Firestore value");}
+const fields=obj=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,encode(v)]));
+const map=docs=>new Map(docs.map(d=>[idOf(d),data(d)]));
+const filter=(fieldPath,value)=>({fieldFilter:{field:{fieldPath},op:"EQUAL",value:encode(value)}});
+const bodyText=parts=>parts.filter(Boolean).join("\n").slice(0,500);
+const uniq=values=>[...new Set(values)];
+export async function scheduledAutomations(controller,env,api){
+ const {serviceAccess,firestore,optionalDoc,queryDocs,eligibleTokens,sendOne,DATABASE}=api;
+ const now=new Date(controller.scheduledTime),clock=central(now);
+ const access=await serviceAccess(env);
+ const get=path=>optionalDoc(access,path);
+ const cfg=settings(data(await get("automationSettings/current")));
+ const query=async (path,where)=>{const bits=path.split("/"),collectionId=bits.pop(),parent=bits.length?"/"+bits.join("/"):"";if(!parent)return queryDocs(access,{from:[{collectionId}],...(where?{where}:{})});const result=await firestore(DATABASE+parent+":runQuery",access,"POST",{structuredQuery:{from:[{collectionId}],...(where?{where}:{})}});return result.flatMap(x=>x.document?[x.document]:[]);};
+ const root=DATABASE.split("/v1/")[1].replace(/\/documents$/,"");
+ const docName=path=>root+"/documents/"+path;
+ const commit=async writes=>{const response=await fetch(DATABASE+":commit",{method:"POST",headers:{Authorization:"Bearer "+access,"content-type":"application/json"},body:JSON.stringify({writes})});if(response.status===409||response.status===412)return false;if(!response.ok)throw Error("Automation database commit failed ("+response.status+")");return true;};
+ const newDoc=(path,obj)=>({update:{name:docName(path),fields:fields(obj)},currentDocument:{exists:false}});
+ const patch=(path,obj,doc)=>({update:{name:docName(path),fields:fields(obj)},updateMask:{fieldPaths:Object.keys(obj)},currentDocument:{updateTime:doc.updateTime}});
+ // Atomic inbox + delivery queue: duplicate cron invocations cannot create duplicate notices.
+ async function publish(type,key,title,body,kind,linkTab,recipientIds,audience="targeted"){
+  const id="auto-"+type+"-"+key,recipients=uniq(recipientIds||[]);
+  if(audience!=="members"&&!recipients.length)return;
+  const notice={title,body:body.slice(0,500),kind,linkTab,audience,active:true,createdBy:"system",...(audience==="members"?{}:{recipientIds:recipients})};
+  const write=newDoc("notifications/"+id,notice);write.update.fields.createdAt={timestampValue:now.toISOString()};
+  await commit([write,newDoc("automationOutbox/"+id,{state:"pending",type,cursor:"",created:now.toISOString(),sent:0,failed:0})]);
+ }
+ // Process at most one queue item per invocation and 20 pushes, under the Free subrequest cap.
+ async function dispatch(){
+  const pending=await query("automationOutbox",filter("state","pending"));
+  const q=pending.sort((a,b)=>String(data(a).created).localeCompare(String(data(b).created)))[0];if(!q)return;
+  const id=idOf(q),job=data(q),notice=await get("notifications/"+id),n=data(notice);
+  if(!notice||n.active!==true||!cfg[job.type]){await commit([patch("automationOutbox/"+id,{state:"cancelled"},q)]);return;}
+  let recipients=n.recipientIds||[];
+  if(n.audience==="prayer-review"){const users=map(await query("users",filter("status","approved")));const eligible=new Set(prayerRecipients(users));recipients=recipients.filter(id=>eligible.has(id));}
+  const tokens=await eligibleTokens(access,n.audience==="members"?"members":"targeted",new Set(recipients));
+  const remaining=tokens.filter(t=>t>job.cursor),batch=remaining.slice(0,20);
+  // Claim batch before sending; crash may lose a batch, but never deliberately resend it.
+  // A claimed job is visible in logs and can be investigated without exposing tokens.
+  const path="automationOutbox/"+id;
+  if(!await commit([patch(path,{state:"sending",cursor:batch.at(-1)||job.cursor},q)]))return;
+  let sent=0,failed=0;for(let i=0;i<batch.length;i+=5){const result=await Promise.all(batch.slice(i,i+5).map(t=>sendOne(access,t,notice,id)));sent+=result.filter(Boolean).length;failed+=result.filter(v=>!v).length;}
+  const claimed=await get(path);await commit([patch(path,{state:remaining.length>batch.length?"pending":"done",sent:(job.sent||0)+sent,failed:(job.failed||0)+failed},claimed)]);
+  console.log("PMBC automation dispatch",id,sent,failed);
+ }
+ // Plan at 9am Central; other quarter-hours deliver the saved queue.
+ if(clock.hour!==9||now.getUTCMinutes()!==0){await dispatch();return;}
+ const date=clock.date,users=map(await query("users",filter("status","approved")));
+ const approved=[...users.keys()],isApproved=id=>users.has(id);
+ const availabilityDay=cfg.availability&&(clock.day===cfg.sundayReminder||clock.day===cfg.wednesdayReminder);
+ const digestDay=cfg.weeklyDigest&&clock.day===cfg.digestDay;
+ if(availabilityDay||digestDay){
+  const [template,regular]=await Promise.all([query("sundayTemplate").then(map),query("sundayRoles").then(map)]);
+  for(const [weekday,day,label] of [[0,cfg.sundayReminder,"Sunday"],[3,cfg.wednesdayReminder,"Wednesday"]]){
+   if(!cfg.availability||clock.day!==day)continue;
+   const serviceDate=next(date,weekday),week=map(await query("sundayWeeks/"+serviceDate+"/roles"));
+   const recipients=activeRoles(template,serviceDate,weekday).filter(p=>unanswered(regular.get(p.id),week.get(p.id))).map(p=>regular.get(p.id).uid).filter(isApproved);
+   await publish("availability",serviceDate,label+" availability reminder","Please confirm your availability for "+label+" "+serviceDate+" in Serve. If you cannot serve, mark Unavailable.","serve","serve",recipients);
+  }
+  if(digestDay){
+   const end=plus(date,7),sun=next(date,0),wed=next(date,3);
+   const [sw,ww,events,announcements,needs,bulletin,nursery]=await Promise.all([query("sundayWeeks/"+sun+"/roles").then(map),query("sundayWeeks/"+wed+"/roles").then(map),query("events",filter("active",true)),query("announcements",filter("active",true)),query("helpRequests",filter("status","open")),get("churchBulletins/current"),get("nurseryMonths/"+sun.slice(0,7))]);
+   const openings=activeRoles(template,sun,0).filter(p=>isOpen(regular.get(p.id),sw.get(p.id))).length+activeRoles(template,wed,3).filter(p=>isOpen(regular.get(p.id),ww.get(p.id))).length;
+   const nd=data(nursery),nurseryOpen=nd.published?monthlySlots(sun.slice(0,7)).filter(k=>k.slice(0,10)>=date&&k.slice(0,10)<end&&!nd.slots?.[k]?.uid).length:0;
+   const e=events.map(data).filter(v=>v.startsAt>=date&&v.startsAt<end).sort((a,b)=>a.startsAt.localeCompare(b.startsAt));
+   const a=announcements.map(data).filter(v=>v.expiresOn>=date);
+   const b=data(bulletin);
+   const body=bodyText(["Sunday "+sun+" • Wednesday "+wed,openings+" worship positions open; "+nurseryOpen+" nursery/CC spots open; "+needs.length+" church needs.",b.published&&b.date>=date&&b.date<end?"Sunday bulletin available.":"",...e.slice(0,2).map(v=>v.startsAt.slice(5,10)+" "+v.title),...a.slice(0,2).map(v=>v.title),"Open Providence for details."]);
+   await publish("weeklyDigest",date,"This week at Providence",body,"general","home",[],"members");
+  }
+ }
+ if(cfg.nursery){
+  const month=nextMonth(date),current=date.slice(0,7),path="nurseryMonths/"+month;
+  let record=await get(path);
+  // A missing next-month document is opened automatically. Existing drafts or closures are respected.
+  if(!record){await commit([newDoc(path,{published:true,slots:{},allowedSlots:monthlySlots(month)})]);record=await get(path);}
+  if(data(record).published){const open=monthlySlots(month).filter(k=>!data(record).slots?.[k]?.uid).length;if(open)await publish("nursery",month,"Nursery & Children's Church signup","Choose a Sunday for "+month+". "+open+" spots are open. "+BASE+"#serve?section=nursery&month="+month,"serve","serve",[],"members");}
+  if(clock.day==="Thursday"){const cur=data(await get("nurseryMonths/"+current));const open=cur.published?monthlySlots(current).filter(k=>k.slice(0,10)>=date&&k.slice(0,10)<=plus(date,7)&&!cur.slots?.[k]?.uid).length:0;if(open)await publish("nursery",date,"Nursery volunteers needed",open+" upcoming nursery/Children's Church spots are still open. "+BASE+"#serve?section=nursery&month="+current,"serve","serve",[],"members");}
+ }
+ // Only explicitly designated Prayer page administrators; no fallback to general admins.
+ // Delegated page administrators may review member-visible prayers only.
+ if(cfg.prayerFollowup&&clock.day==="Monday"){
+  const recipients=prayerRecipients(users);
+  if(recipients.length){const prayers=await query("prayers",filter("status","active"));if(prayers.some(p=>stalePrayer(data(p),now.getTime(),cfg.prayerReviewDays)))await publish("prayerFollowup",date,"Prayer page review","Some active member-visible prayer requests have not been updated recently. Please review the Prayer page when you can.","prayer","prayer",recipients,"prayer-review");}
+ }
+}

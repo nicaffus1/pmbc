@@ -1,3 +1,4 @@
+import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
 import { membersPage, mountMembers } from "./member-admin.js?v=102";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
@@ -11,7 +12,7 @@ import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
 import { mountServe, unmountServe } from "./serve.js";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
-import { mountNotifications, unmountNotifications } from "./notifications.js?v=103";
+import { mountNotifications, unmountNotifications } from "./notifications.js?v=117";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";
@@ -186,7 +187,7 @@ function adminHub(){
  ["Services & communication",[["Volunteer Scheduling","#serve"],["Nursery & CC","#serve?section=nursery"],["Church Needs","#serve?section=needs"],["Announcements & Notifications","#notifications"],["Sunday Bulletin","#bulletin"]]],
  ["Ministry resources",[["Missions","#missions"],["Discipleship","#studies"],["Ministry Groups","#groups"],["Hymnal","#hymns"]]]
  ];
- return '<div class="compact-management-hub"><span class="eyebrow">Church administration</span><h1>Management Hub</h1>'+groups.map(([heading,links])=>'<section class="card management-section"><h2>'+heading+'</h2>'+links.map(([label,href])=>'<a class="management-row" href="'+href+'"><strong>'+label+'</strong><span aria-hidden="true">›</span></a>').join("")+'</section>').join("")+'</div>';
+ return '<div class="compact-management-hub"><span class="eyebrow">Church administration</span><h1>Management Hub</h1>'+automationHubMarkup()+groups.map(([heading,links])=>'<section class="card management-section"><h2>'+heading+'</h2>'+links.map(([label,href])=>'<a class="management-row" href="'+href+'"><strong>'+label+'</strong><span aria-hidden="true">›</span></a>').join("")+'</section>').join("")+'</div>';
 }
 function visitor(){return `<section class="visitor-intro"><span class="eyebrow">Welcome to Providence</span><h1>Plan Your Visit</h1><p>We would be glad to worship with you at Providence Missionary Baptist Church in Center, Texas.</p></section>
  <article class="card"><h2>Come Visit</h2><p><strong>Providence Missionary Baptist Church</strong></p>
@@ -340,6 +341,7 @@ function render(){
  unmountDailyVerse();
  unmountFacebookPosts();
  screen.innerHTML=views[section]();
+ if(section==="admin"&&isAdmin())mountAutomationHub(screen.querySelector(".compact-management-hub"));
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
  if(section==="home"){ mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
  if(section==="videos") mountVideos(true,canEditPage("sermons"));
