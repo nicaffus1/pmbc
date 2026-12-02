@@ -3,7 +3,7 @@
 import { auth,db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { enablePush,pushSupport,mountPushPreferences } from "./push-client.js";
-import { mountSubstitutePreferences } from "./sunday-roster.js?v=101";
+import { mountSubstitutePreferences } from "./sunday-roster.js?v=117";
 let stopPreferences=()=>{};
 import {
  collection,doc,addDoc,setDoc,onSnapshot,serverTimestamp,updateDoc,query,where
@@ -64,7 +64,7 @@ function render(){
  list.innerHTML=showing.length?showing.map(([id,n])=>{const read=reads.has(id);const signup=String(n.body||"").match(/https:\/\/nicaffus1\.github\.io\/pmbc\/#serve\?section=nursery&month=(\d{4}-(?:0[1-9]|1[0-2]))/);
   return '<article class="card notification-entry '+(read?"read":"unread")+'">'+
    '<div class="notification-label">'+esc(labels[n.kind]||"General")+
-   (n.audience==="targeted"?" · Member message":n.audience==="admins"?' · Admin only':n.audience==="person"?' · Personal reminder':"")+(read?"":" · New")+'</div>'+
+   (n.audience==="prayer-review"?" · Prayer page review":n.audience==="targeted"?" · Member message":n.audience==="admins"?' · Admin only':n.audience==="person"?' · Personal reminder':"")+(read?"":" · New")+'</div>'+
    '<strong>'+esc(n.title)+'</strong><p>'+esc(signup?String(n.body).replace(signup[0],"").trim():n.body)+'</p>'+
    '<div class="notification-actions">'+(!read?
     '<button type="button" class="button outline" data-mark-read="'+esc(id)+'">Mark as read</button>':
@@ -226,7 +226,7 @@ export function mountNotifications(container,user,profile){
  root.addEventListener("click",click);
  root.querySelector("#notificationForm")?.addEventListener("submit",submit);
  const token=seq;
- const jobs=admin?[["all",collection(db,"notifications")]]:
+ const jobs=admin?[["all",query(collection(db,"notifications"),where("audience","in",["members","admins","targeted","person"]))],["targeted",query(collection(db,"notifications"),where("recipientIds","array-contains",uid))]]:
   [["members",query(collection(db,"notifications"),where("audience","==","members"))],
    ["targeted",query(collection(db,"notifications"),where("recipientIds","array-contains",uid))],
    ["personal",query(collection(db,"notifications"),where("recipientId","==",uid))]];

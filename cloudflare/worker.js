@@ -1,3 +1,5 @@
+import {scheduledAutomations} from "./automations.js";
+import {settings} from "../automation-config.js";
 import {createRemoteJWKSet,jwtVerify,importPKCS8,SignJWT} from "jose";
 
 const PROJECT="pmbc-d6d17";
@@ -69,7 +71,7 @@ async function optionalDoc(access,path){
 const rosterRoles={"adult":"Adult Sunday School","young-adult":"Young Adult Sunday School","teen":"Teen Sunday School","primary":"Primary Sunday School","tiny-tots":"Tiny Tots Sunday School","superintendent":"Devotion / Superintendent","piano":"Piano Player","song":"Song Leader","sound":"Sound Tech","special":"Special Music","scripture":"Closing Scripture","wed-teacher":"Wednesday Teacher","wed-meal":"Midweek Meal Provider"};
 async function rosterNotice(access,uid,profile,input){
  const {event,date,role,requester}=input;
- if(typeof role!=="string"||(!Object.hasOwn(rosterRoles,role)&&!/^custom-[a-f0-9-]{36}$/.test(role))||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","absence","broadcast"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
+ if(typeof role!=="string"||(!Object.hasOwn(rosterRoles,role)&&!/^custom-[a-f0-9-]{36}$/.test(role))||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["request","approval","vacancy","absence","broadcast","filled"].includes(event))throw Object.assign(Error("Invalid roster event."),{status:400});
  const admin=field(profile,"role")==="admin";
  const [regular,week,template]=await Promise.all([optionalDoc(access,"sundayRoles/"+role),optionalDoc(access,"sundayWeeks/"+date+"/roles/"+role),optionalDoc(access,"sundayTemplate/"+role)]);
  if((!template&&!Object.hasOwn(rosterRoles,role))||(field(template,"start")&&date<field(template,"start"))||(field(template,"end")&&date>=field(template,"end")))throw Object.assign(Error("Position is not scheduled for this service."),{status:409});
@@ -77,7 +79,11 @@ async function rosterNotice(access,uid,profile,input){
  let audience="targeted",recipients=[],title="",body="",version="";
  const label=field(template,"label")||rosterRoles[role], when=date;
  const service=new Date(date+"T12:00:00Z").getUTCDay()===3?"Wednesday":"Sunday";
- if(event==="request"||event==="approval"){
+ if(event==="filled"){
+  const substitute=field(week,"substituteUid");if(!substitute||(!admin&&substitute!==uid))throw Object.assign(Error("Only the confirmed substitute or administrator may announce a filled position."),{status:403});
+  const cfgDoc=await optionalDoc(access,"automationSettings/current");if(cfgDoc?.fields?.substitutes?.booleanValue===false)return null;
+  const backups=await optionalDoc(access,"sundayBackups/"+role);const admins=await queryDocs(access,{from:[{collectionId:"users"}],where:{fieldFilter:{field:{fieldPath:"role"},op:"EQUAL",value:{stringValue:"admin"}}},limit:500});recipients=[...new Set([...(backups?.fields?.uids?.arrayValue?.values||[]).map(v=>v.stringValue),...admins.filter(a=>field(a,"status")==="approved").map(a=>a.name.split("/").at(-1))])].filter(v=>typeof v==="string"&&v!==substitute);if(!recipients.length)return null;title="Substitute position filled";body=label+" on "+date+" has been filled. Thank you for being willing to serve.";version=week.updateTime;
+ }else if(event==="request"||event==="approval"){
   const target=event==="request"?uid:requester;
   if(typeof target!=="string"||!target||target.length>128||target.includes("/")||(event==="approval"&&!admin))throw Object.assign(Error("Not authorized."),{status:403});
   const req=await optionalDoc(access,"sundayRequests/"+encode(date+"_"+role+"_"+target));
@@ -86,6 +92,7 @@ async function rosterNotice(access,uid,profile,input){
   if(event==="request"){audience="admins";title="New serving request";body=String(field(req,"name"))+" requested "+label+" for "+when+".";}
   else{recipients=[target];title="Serving request approved";body="You are approved to serve as "+label+" on "+when+".";}
  }else{
+  if(["absence","vacancy"].includes(event)){const cfgDoc=await optionalDoc(access,"automationSettings/current");if(cfgDoc?.fields?.substitutes?.booleanValue===false)return null;}
   if(event==="absence"){if(!field(regular,"uid")||field(week,"unavailable")!==true||(!admin&&field(regular,"uid")!==uid))throw Object.assign(Error("Only the assigned member or an administrator can report an absence."),{status:403});}
   else if(!vacant||(!admin&&(event!=="vacancy"||field(regular,"uid")!==uid||field(week,"unavailable")!==true)))throw Object.assign(Error("Only a current vacancy may be announced."),{status:403});
   title=service+" position open";body=label+" needs a volunteer on "+when+". Open Serve to request the role.";
@@ -154,8 +161,8 @@ async function sendOne(access,token,notice,id){
   message:{
    token,
    data:{
-    title:field(notice,"audience")==="targeted"&&field(notice,"kind")!=="serve"?"Providence message":String(field(notice,"title")).slice(0,100),
-    body:field(notice,"audience")==="targeted"&&field(notice,"kind")!=="serve"?"Open Providence to read your message.":String(field(notice,"body")).slice(0,500),
+    title:["targeted","prayer-review"].includes(field(notice,"audience"))&&field(notice,"kind")!=="serve"?"Providence message":String(field(notice,"title")).slice(0,100),
+    body:["targeted","prayer-review"].includes(field(notice,"audience"))&&field(notice,"kind")!=="serve"?"Open Providence to read your message.":String(field(notice,"body")).slice(0,500),
     url:ORIGIN+"/pmbc/#"+tab,notificationId:id
    },
    webpush:{headers:{Urgency:"normal"}}
@@ -293,6 +300,7 @@ async function facebookPostsResponse(env,origin){
 }
 
 export default{
+ async scheduled(controller,env){await scheduledAutomations(controller,env,{serviceAccess,firestore,optionalDoc,queryDocs,eligibleTokens,sendOne,DATABASE});},
  async fetch(request,env){
   const origin=request.headers.get("Origin")||"";
   if(request.method==="OPTIONS"){

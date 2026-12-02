@@ -42,7 +42,7 @@ export function mountSubstitutePreferences(root,user,profile){
 }
 export function mountSundayRoster(root,user,profile){
  if(!root)return ()=>{};
- const admin=profile.role==="admin";let service="Sunday", day=nextService(), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, backupReady=false, preferences=new Map(), preferenceStop=()=>{}, feedback="", template=new Map(), templateReady=false, templateStop=()=>{};
+ const admin=profile.role==="admin";let service=new URLSearchParams(location.hash.split("?")[1]||"").get("service")==="Wednesday"?"Wednesday":"Sunday", day=nextService(new URLSearchParams(location.hash.split("?")[1]||"").get("service")==="Wednesday"?3:0), regular=new Map(), overrides=new Map(), members=[], ready=false, weekReady=false, error="", busy=false, disposed=false, weekStop=()=>{}, requestStop=()=>{}, requests=[], requestReady=false, backups=new Map(), backupStop=()=>{}, backupReady=false, preferences=new Map(), preferenceStop=()=>{}, feedback="", template=new Map(), templateReady=false, templateStop=()=>{};
  const sunday=()=>nextService(service==="Wednesday"?3:0);
  const groupLabels={school:"Sunday School",worship:"Worship Service",teachers:"Teachers",meals:"Midweek Meal Providers"};
  const groups=()=>service==="Wednesday"?["teachers","meals"]:["school","worship"];
@@ -108,7 +108,7 @@ export function mountSundayRoster(root,user,profile){
   const own=r.uid===user.uid;
   const pending=requests.filter(p=>p.role===id&&p.status==="pending").length;
   const unavailable=!!w.unavailable||!!w.substituteUid;
-  const availability=(admin||own)&&r.uid?'<div class="roster-availability" role="group" aria-label="Weekly availability"><button type="button" data-availability="available" data-availability-role="'+id+'" aria-pressed="'+(!unavailable)+'" '+(busy||!unavailable?'disabled':'')+'>Available</button><button type="button" data-availability="unavailable" data-availability-role="'+id+'" aria-pressed="'+unavailable+'" '+(busy||unavailable?'disabled':'')+'>Unavailable</button></div>':"";
+  const availability=(admin||own)&&r.uid?'<div class="roster-availability" role="group" aria-label="Weekly availability"><button type="button" data-availability="available" data-availability-role="'+id+'" aria-pressed="'+(!unavailable&&overrides.has(id))+'" '+(busy||(!unavailable&&overrides.has(id))?'disabled':'')+'>'+(overrides.has(id)?'Available':'Confirm available')+'</button><button type="button" data-availability="unavailable" data-availability-role="'+id+'" aria-pressed="'+unavailable+'" '+(busy||unavailable?'disabled':'')+'>Unavailable</button></div>':"";
   const substitute=(unavailable||!r.uid)?'<div class="roster-setting-section"><h4>Substitute</h4><p class="muted">Temporary assignment for this service only. The regular assignment stays the same.</p><label>Serving this '+service+'<select class="field" data-sub="'+id+'" '+disabled+'>'+opts(w.substituteUid)+'</select></label></div>':"";
   const status=w.substituteUid?"✓ Substitute assigned":uid?"✓ Filled":"Needs substitute";
   const head='<div class="roster-entry-head"><div class="roster-person"><strong>'+esc(label)+'</strong><span class="muted">'+esc(person)+'</span></div><div class="roster-row-right"><span class="roster-status '+(uid?"is-filled":"is-open")+'">'+status+'</span>'+(admin?'<span class="roster-manage-label">Manage'+(pending?' · '+pending+' pending':'')+' <span aria-hidden="true">⌄</span></span>':"")+'</div></div>';
@@ -156,7 +156,7 @@ export function mountSundayRoster(root,user,profile){
    if(w.substituteUid||(!w.unavailable&&r.uid))throw Error("This position is already filled.");
    if(r.uid===user.uid||!allowed.data()?.uids?.includes(user.uid))throw Error("You are not an approved substitute for this position.");
    tx.set(weekRef(id,date),{unavailable:true,substituteUid:user.uid,substituteName:profile.displayName});
-  });feedback="You are confirmed as the substitute for this service.";});return;}
+  });await alertRoster("filled",date,id);feedback="You are confirmed as the substitute for this service. "+feedback;});return;}
  if(b.dataset.request){const id=b.dataset.request;if(actual(id).uid||date<sunday()||regular.get(id)?.uid===user.uid)return;save(async()=>{await setDoc(requestRef(date,id,user.uid),{date,role:id,uid:user.uid,name:profile.displayName,status:"pending"});await alertRoster("request",date,id);});return;}
  if(b.dataset.withdraw){save(()=>deleteDoc(requestRef(date,b.dataset.withdraw,user.uid)));return;}
  if(admin&&(b.dataset.approve||b.dataset.decline)){
@@ -171,7 +171,7 @@ export function mountSundayRoster(root,user,profile){
    if(person.data()?.status!=="approved")throw Error("Member is no longer approved.");
    tx.set(weekRef(p.role,date),{unavailable:true,substituteUid:p.uid,substituteName:person.data().displayName});
    tx.update(target,{status:"approved"});
-  });if(b.dataset.approve)await alertRoster("approval",date,p.role,p.uid);});return;
+  });if(b.dataset.approve){await alertRoster("approval",date,p.role,p.uid);await alertRoster("filled",date,p.role); }});return;
  }
  if(b.dataset.week){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+Number(b.dataset.week));day=dateKey(d);watchWeek();}else if(b.dataset.availability){const id=b.dataset.availabilityRole,target=weekRef(id,date),unavailable=b.dataset.availability==="unavailable",expected=actual(id).w.substituteUid||"";if(!admin&&regular.get(id)?.uid!==user.uid)return;if(!unavailable&&expected&&!confirm("Mark the regular volunteer available and release the assigned substitute for this service?"))return;
  save(async()=>{const opened=await runTransaction(db,async tx=>{const rr=await tx.get(ref(id)),snap=await tx.get(target),w=snap.data()||{};if(!rr.data()?.uid||(!admin&&rr.data().uid!==user.uid))throw Error("Regular assignment changed.");if(!unavailable&&(w.substituteUid||"")!==expected)throw Error("The substitute assignment changed. Review the roster before changing availability.");tx.set(target,{unavailable,substituteUid:unavailable?(w.substituteUid||""):"",substituteName:unavailable?(w.substituteName||""):""});return unavailable&&!w.unavailable;});if(opened&&date>=sunday())await alertRoster("absence",date,id);});}};
