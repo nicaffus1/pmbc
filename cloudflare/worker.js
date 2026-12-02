@@ -1,6 +1,6 @@
 import {full,permittedScopes,canAccessGroup,canChangeGroup,legacyId} from "../group-access.js";
 import {scopes,allowed,scopedRecipientIds} from "../ministry-permissions.js";
-import {noticeRoute,rosterRoute} from "../church-workflows.js";
+import {noticeRoute,rosterRoute,nurseryRoute,validDate,weekday,roleId} from "../church-workflows.js";
 import {scheduledAutomations} from "./automations.js";
 import {settings} from "../automation-config.js";
 import {createRemoteJWKSet,jwtVerify,importPKCS8,SignJWT} from "jose";
@@ -111,6 +111,31 @@ async function rosterNotice(access,uid,profile,input){
  if(audience==="targeted")fields.recipientIds={arrayValue:{values:recipients.map(v=>({stringValue:v}))}};
  const saved=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});
  return {id,notice:saved.exists?await firestore(DATABASE+"/notifications/"+id,access):saved};
+}
+async function assignmentNotice(access,uid,profile,input){
+ const {kind,role,date,slot,target}=input;
+ if(typeof target!=="string"||!target||target.length>128||target.includes("/")||target.startsWith("roster:"))throw deny("Invalid member.",400);
+ let record,label,route,assigned;
+ if(kind==="nursery"){
+  if(typeof slot!=="string"||!/^\d{4}-\d{2}-\d{2}_(nursery|cc)$/.test(slot)||!validDate(slot.slice(0,10))||weekday(slot.slice(0,10))!==0)throw deny("Invalid signup.",400);
+  const scope=slot.endsWith("_cc")?"cc":"nursery";if(!workerAllowed(profile,scope))throw deny("Ministry permission required.");
+  const month=slot.slice(0,7);record=await optionalDoc(access,"nurseryMonths/"+month);
+  assigned=record?.fields?.slots?.mapValue?.fields?.[slot]?.mapValue?.fields?.uid?.stringValue;label=(scope==="cc"?"Children’s Church":"Nursery")+" on "+slot.slice(0,10);route=nurseryRoute(month);
+ }else{
+  if(!["regular","substitute"].includes(kind)||!workerAllowed(profile,"worship"))throw deny("Worship permission required.");
+  if(!roleId(role)||!validDate(date)||![0,3].includes(weekday(date)))throw deny("Invalid assignment.",400);
+  const template=await optionalDoc(access,"sundayTemplate/"+role);if(!template&&!Object.hasOwn(rosterRoles,role))throw deny("Unknown position.",400);
+  record=await optionalDoc(access,kind==="regular"?"sundayRoles/"+role:"sundayWeeks/"+date+"/roles/"+role);
+  assigned=field(record,kind==="regular"?"uid":"substituteUid");label=field(template,"label")||rosterRoles[role];if(kind==="substitute")label+=" on "+date;route=kind==="regular"?"serve?section=mine":rosterRoute(date,role);
+ }
+ if(!record||assigned!==target)throw deny("Assignment no longer current.",409);
+ const member=await optionalDoc(access,"users/"+encode(target));if(field(member,"status")!=="approved")throw deny("Member is not approved.",409);
+ const raw=kind+"|"+(slot||role)+"|"+(kind==="substitute"?date:"")+"|"+target+"|"+record.updateTime;
+ const id="assignment-"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
+ const title=kind==="regular"?"New regular serving assignment":"New serving assignment";
+ const body="You have been assigned to "+label+". Open Serve to review your responsibilities.";
+ const fields={title:{stringValue:title},body:{stringValue:body},audience:{stringValue:"targeted"},recipientIds:{arrayValue:{values:[{stringValue:target}]}},kind:{stringValue:"serve"},linkTab:{stringValue:"serve"},linkRoute:{stringValue:route},active:{booleanValue:true},createdBy:{stringValue:uid},createdAt:{timestampValue:new Date().toISOString()}};
+ const saved=await firestore(DATABASE+"/notifications?documentId="+encode(id),access,"POST",{fields});return {id,notice:saved.exists?await firestore(DATABASE+"/notifications/"+id,access):saved};
 }
 async function membershipRequestNotice(access,uid,profile){
  const id="membership-"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(uid))),b=>b.toString(16).padStart(2,"0")).join("");
@@ -385,7 +410,7 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message","/groups-list","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message","/groups-list","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
@@ -401,8 +426,8 @@ export default{
    if(path==="/groups-import")return cors(json(await migrateGroups(access,plainProfile(profile))),origin);
    if(path==="/ministry-message")return cors(json(await scopedNotice(access,uid,profile,input)),origin);
    let notificationId,notice;
-   if(membershipRequest||["/roster-alert","/substitute-request"].includes(new URL(request.url).pathname)){
-    const event=membershipRequest?await membershipRequestNotice(access,uid,profile):new URL(request.url).pathname==="/substitute-request"?await substituteRequestNotice(access,uid,profile,input):await rosterNotice(access,uid,profile,input);
+   if(membershipRequest||["/assignment-alert","/roster-alert","/substitute-request"].includes(path)){
+    const event=path==="/assignment-alert"?await assignmentNotice(access,uid,profile,input):membershipRequest?await membershipRequestNotice(access,uid,profile):new URL(request.url).pathname==="/substitute-request"?await substituteRequestNotice(access,uid,profile,input):await rosterNotice(access,uid,profile,input);
     if(!event)return cors(json({sent:0,failed:0,total:0,done:true}),origin);
     notificationId=event.id;notice=event.notice;
    }else{
