@@ -18,7 +18,7 @@ function draw(){
  (!approved()?'<article class="card">Sign in with an approved church account to view or offer help.</article>':
  '<details class="card resource-create help-create"><summary><span>+ Share a need</span><span aria-hidden="true">⌄</span></summary><form id="newNeedForm" class="stack">'+
  '<label>What is needed?<input class="field" name="title" required minlength="3" maxlength="120" placeholder="A meal, a ride, help moving…"></label>'+
- '<label>Category<select class="field" name="category"><option>Meals</option><option>Transportation</option><option>Home or yard</option><option>Other</option></select></label>'+
+ '<label>Category<select class="field" name="category"><option>Meals</option><option>Groceries &amp; Essentials</option><option>Transportation</option><option>Errands &amp; Shopping</option><option>Home or yard</option><option>Home Repairs</option><option>Cleaning &amp; Organizing</option><option>Moving &amp; Heavy Lifting</option><option>Vehicle Help</option><option>Childcare</option><option>Elderly &amp; Homebound Support</option><option>Hospital &amp; Recovery Support</option><option>Bereavement Support</option><option>Clothing &amp; Household Items</option><option>Church Projects &amp; Maintenance</option><option>Event Setup &amp; Cleanup</option><option>Technology Help</option><option>Other</option></select></label>'+
  '<label>Details<textarea class="field" name="details" required minlength="5" maxlength="800" rows="4"></textarea></label>'+
  '<p class="section-note">Please avoid posting sensitive personal details.</p><button class="button" type="submit">Post need</button></form></details>'+
  (message?'<p class="notice" role="status">'+esc(message)+'</p>':"")+

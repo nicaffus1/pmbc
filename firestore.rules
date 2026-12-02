@@ -630,7 +630,7 @@ service cloud.firestore {
           && data.keys().hasAll(['title','details','category','authorId','authorName','status','createdAt','updatedAt'])
           && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
           && data.details is string && data.details.size() >= 5 && data.details.size() <= 800
-          && data.category in ['Meals','Transportation','Home or yard','Other']
+          && data.category in ['Meals','Groceries & Essentials','Transportation','Errands & Shopping','Home or yard','Home Repairs','Cleaning & Organizing','Moving & Heavy Lifting','Vehicle Help','Childcare','Elderly & Homebound Support','Hospital & Recovery Support','Bereavement Support','Clothing & Household Items','Church Projects & Maintenance','Event Setup & Cleanup','Technology Help','Other']
           && data.authorId is string && data.authorName is string
           && data.authorName.size() >= 2 && data.authorName.size() <= 80
           && data.status in ['open','completed']
