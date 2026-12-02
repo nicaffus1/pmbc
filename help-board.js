@@ -32,7 +32,7 @@ function draw(){
 }
 function card(id,r){
  const own=r.authorId===user.uid,offer=responses.get(id)||[],mine=offer.some(x=>x.memberId===user.uid);
- return '<details class="help-item help-row" data-need="'+esc(id)+'"><summary><span><strong>'+esc(r.title)+'</strong><small class="muted">'+esc(r.category)+' · '+esc(r.authorName)+'</small></span><span class="help-row-end"><span class="help-status '+(r.status==="open"?"is-open":"is-completed")+'">'+(r.status==="open"?"Open":"Completed")+'</span><span class="help-chevron" aria-hidden="true">⌄</span></span></summary><div class="help-expanded">'+
+ return '<details class="help-item help-row" data-need="'+esc(id)+'"><summary><span><strong>'+esc(r.title)+'</strong><small class="muted">'+esc(r.category)+' · '+esc(r.authorName)+'</small>'+(mine&&r.status==="open"?'<span class="personal-serve-indicator"><svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 10-4.5m2 3.5 2 2 4-5"/></svg>You’re helping</span>':"")+'</span><span class="help-row-end"><span class="help-status '+(r.status==="open"?"is-open":"is-completed")+'">'+(r.status==="open"?"Open":"Completed")+'</span><span class="help-chevron" aria-hidden="true">⌄</span></span></summary><div class="help-expanded">'+
  '<p>'+esc(r.details).replace(/\n/g,"<br>")+'</p>'+
  '<p class="section-note">Posted by '+esc(r.authorName)+' · '+(r.status==="open"?"Open":"Completed")+'</p>'+
  (r.status==="open"&&!own?'<button type="button" class="button outline" data-help-offer="'+esc(id)+'">'+(mine?"Withdraw offer":"I can help")+'</button>':"")+
