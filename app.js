@@ -6,7 +6,7 @@ import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
 let stopChurchCalendar=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
-import { membersPage, mountMembers } from "./member-admin.js?v=128";
+import { membersPage, mountMembers } from "./member-admin.js?v=129";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
@@ -17,9 +17,9 @@ import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js?v=123";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
-import { mountServe, unmountServe } from "./serve.js?v=128";
+import { mountServe, unmountServe } from "./serve.js?v=129";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
-import { mountNotifications, unmountNotifications } from "./notifications.js?v=128";
+import { mountNotifications, unmountNotifications } from "./notifications.js?v=129";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";

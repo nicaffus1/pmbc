@@ -1,7 +1,7 @@
 import {db} from "./firebase.js";
 import {allowed,canManageSlot} from "./ministry-permissions.js";
 import {ministryMembers,ministryGroups,ministryMessage,unifiedGroups} from "./ministry-client.js";
-import {sendPhonePush} from "./notifications.js?v=128";
+import {sendPhonePush} from "./notifications.js?v=129";
 import {collection,doc,onSnapshot,runTransaction,getDocs,query,where,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const key=d=>d.toISOString().slice(0,10);
