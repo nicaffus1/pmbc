@@ -1,9 +1,10 @@
 // PMBC Notifications — in-app inbox and administrator notices.
 // Device push delivery and scheduled reminder jobs require a trusted backend.
+import {noticeRoute} from "./church-workflows.js";
 import { auth,db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { enablePush,pushSupport,mountPushPreferences } from "./push-client.js";
-import { mountSubstitutePreferences } from "./sunday-roster.js?v=117";
+import { mountSubstitutePreferences } from "./sunday-roster.js?v=118";
 let stopPreferences=()=>{};
 import {
  collection,doc,addDoc,setDoc,onSnapshot,serverTimestamp,updateDoc,query,where
@@ -61,7 +62,7 @@ function render(){
  const count=root.querySelector("#notificationCount");if(count)count.textContent=unread?unread+" unread":"All caught up";
  root.querySelectorAll("[data-notification-filter]").forEach(b=>{let active=b.dataset.notificationFilter===inboxFilter;b.classList.toggle("selected",active);b.setAttribute("aria-pressed",String(active));});
  const showing=inboxFilter==="unread"?items.filter(([id])=>!reads.has(id)):items;
- list.innerHTML=showing.length?showing.map(([id,n])=>{const read=reads.has(id);const signup=String(n.body||"").match(/https:\/\/nicaffus1\.github\.io\/pmbc\/#serve\?section=nursery&month=(\d{4}-(?:0[1-9]|1[0-2]))/);
+ list.innerHTML=showing.length?showing.map(([id,n])=>{const read=reads.has(id);const route=noticeRoute(n);const signup=String(n.body||"").match(/https:\/\/nicaffus1\.github\.io\/pmbc\/#serve\?section=nursery&month=(\d{4}-(?:0[1-9]|1[0-2]))/);
   return '<article class="card notification-entry '+(read?"read":"unread")+'">'+
    '<div class="notification-label">'+esc(labels[n.kind]||"General")+
    (n.audience==="prayer-review"?" · Prayer page review":n.audience==="targeted"?" · Member message":n.audience==="admins"?' · Admin only':n.audience==="person"?' · Personal reminder':"")+(read?"":" · New")+'</div>'+
@@ -69,7 +70,7 @@ function render(){
    '<div class="notification-actions">'+(!read?
     '<button type="button" class="button outline" data-mark-read="'+esc(id)+'">Mark as read</button>':
     '<span class="section-note">Read</span>')+
-   (signup?'<a class="button outline" href="#serve?section=nursery&amp;month='+signup[1]+'">Open monthly signup</a>':n.linkTab?'<button type="button" class="button outline" data-notification-tab="'+esc(n.linkTab)+'">Open '+esc(n.linkTab)+'</button>':"")+
+   (route?'<a class="button outline" href="#'+esc(route)+'">'+(route.includes("section=nursery")?"Open monthly signup":route.includes("date=")?"Open service assignment":route==="calendar"?"Open church calendar":"View details")+'</a>':"")+
    (admin?'<details class="notification-manage"><summary>Manage</summary>'+
     '<button type="button" class="button outline notification-remove" data-notification-remove="'+esc(id)+'">Remove</button></details>':"")+
    '</div></article>';
@@ -224,6 +225,7 @@ export function mountNotifications(container,user,profile){
  mountPushPreferences(root.querySelector("#notification-push"),user,profile);
  stopPreferences=mountSubstitutePreferences(root.querySelector("#substitute-preferences"),user,profile);
  root.addEventListener("click",click);
+ if(new URLSearchParams(location.hash.split("?")[1]||"").get("panel")==="serve")root.querySelector('[data-notification-panel="serve"]').click();
  root.querySelector("#notificationForm")?.addEventListener("submit",submit);
  const token=seq;
  const jobs=admin?[["all",query(collection(db,"notifications"),where("audience","in",["members","admins","targeted","person"]))],["targeted",query(collection(db,"notifications"),where("recipientIds","array-contains",uid))]]:

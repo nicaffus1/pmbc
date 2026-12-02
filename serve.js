@@ -1,4 +1,6 @@
-import { mountSundayRoster } from "./sunday-roster.js?v=117";
+import {mountResponsibilities} from "./church-schedule.js";
+let stopResponsibilities=()=>{};
+import { mountSundayRoster } from "./sunday-roster.js?v=118";
 import { mountNursery } from "./nursery.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js";
 let stopSundayRoster=()=>{},stopNursery=()=>{}, helpMounted=false;
@@ -723,7 +725,8 @@ function onSubmit(event){
  if(event.target.matches("[data-edit-shift-form]"))editShift(event);
 }
 export function unmountServe(){
- stopSundayRoster();stopSundayRoster=()=>{};stopNursery();stopNursery=()=>{};
+ stopResponsibilities();stopResponsibilities=()=>{};
+ stopResponsibilities();stopResponsibilities=()=>{};stopSundayRoster();stopSundayRoster=()=>{};stopNursery();stopNursery=()=>{};
  if(helpMounted){unmountHelpBoard();helpMounted=false;}
  sequence++;
  for(const unsub of stops){try{unsub();}catch{}}
@@ -745,7 +748,7 @@ export function mountServe(container,user,userProfile){
    return;
  }
  root.innerHTML=`<h1>Serve</h1>
- <div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
+ <a class="card workflow-row my-responsibilities-link" href="#serve?section=mine"><strong>My Responsibilities</strong><span aria-hidden="true">›</span></a><div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
  <div id="serveSection"></div>`;
  const panel=root.querySelector("#serveSection");
  const selectSection=section=>{
@@ -753,11 +756,12 @@ export function mountServe(container,user,userProfile){
   if(helpMounted){unmountHelpBoard();helpMounted=false;}
   for(const b of root.querySelectorAll("[data-serve-section]"))b.setAttribute("aria-pressed",String(b.dataset.serveSection===section));
   panel.replaceChildren();
-  if(section==="needs"){helpMounted=true;mountHelpBoard(panel,account,profile,{embedded:true});}
+  if(section==="mine")stopResponsibilities=mountResponsibilities(panel,account,profile);
+  else if(section==="needs"){helpMounted=true;mountHelpBoard(panel,account,profile,{embedded:true});}
   else if(section==="nursery")stopNursery=mountNursery(panel,account,profile);
   else stopSundayRoster=mountSundayRoster(panel,account,profile);
  };
  for(const b of root.querySelectorAll("[data-serve-section]"))b.addEventListener("click",()=>{if(b.getAttribute("aria-pressed")!=="true")selectSection(b.dataset.serveSection);});
- const requested=new URLSearchParams(location.hash.split("?")[1]).get("section");const initial=["needs","nursery"].includes(requested)?requested:"worship";
+ const requested=new URLSearchParams(location.hash.split("?")[1]).get("section");const initial=["needs","nursery","mine"].includes(requested)?requested:"worship";
  selectSection(initial);
 }
