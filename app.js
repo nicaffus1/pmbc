@@ -40,7 +40,7 @@ let section = "home", authMode = "login", review = null;
 
 const THEME_KEY="pmbc-color-theme";
 function savedTheme(){
- try{return localStorage.getItem(THEME_KEY)==="dark"?"dark":"light";}catch{return "light";}
+ try{return localStorage.getItem(THEME_KEY)==="light"?"light":"dark";}catch{return "dark";}
 }
 function applyTheme(mode){
  const dark=mode==="dark";
@@ -56,6 +56,15 @@ function setTheme(mode){
  applyTheme(mode);
 }
 applyTheme(savedTheme());
+const ACCESSIBILITY_KEY="pmbc-accessibility-mode";
+function savedAccessibility(){try{return localStorage.getItem(ACCESSIBILITY_KEY)==="on";}catch{return false;}}
+function applyAccessibility(enabled){
+ document.documentElement.classList.toggle("accessible-mode",enabled);
+ const toggle=document.getElementById("accessibilityToggle");
+ if(toggle){toggle.checked=enabled;toggle.setAttribute("aria-checked",String(enabled));}
+}
+function setAccessibility(enabled){try{localStorage.setItem(ACCESSIBILITY_KEY,enabled?"on":"off");}catch{}applyAccessibility(enabled);}
+applyAccessibility(savedAccessibility());
 
 const escapeHTML = (x) => String(x ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isApproved = () => profile?.status === "approved";
@@ -243,6 +252,11 @@ function appearanceCard(){
     <span><strong>Dark Mode</strong><small>Use a darker look for comfortable reading.</small></span>
     <input id="darkModeToggle" type="checkbox" role="switch" aria-label="Dark Mode" ${savedTheme()==="dark"?"checked":""}>
   </label>
+  <label class="theme-toggle-row accessibility-toggle-row" for="accessibilityToggle">
+    <span><strong>Accessibility Mode</strong><small>Larger text, clearer buttons and easier-to-read navigation.</small></span>
+    <input id="accessibilityToggle" type="checkbox" role="switch" aria-label="Accessibility Mode" ${savedAccessibility()?"checked":""}>
+  </label>
+  <p class="section-note accessibility-device-note">Appearance settings are saved on this device.</p>
  </section>
 `;
 }
@@ -376,6 +390,7 @@ function render(){
  screen.querySelectorAll("[data-authmode]").forEach(b=>b.addEventListener("click",()=>{authMode=b.dataset.authmode;accountError="";render()}));
  screen.querySelector("#sharePmbcApp")?.addEventListener("click",sharePmbcApp);
  screen.querySelector("#darkModeToggle")?.addEventListener("change",e=>setTheme(e.target.checked?"dark":"light"));
+ screen.querySelector("#accessibilityToggle")?.addEventListener("change",e=>setAccessibility(e.target.checked));
  screen.querySelector("#contactForm")?.addEventListener("submit",submitContact);
  const af=screen.querySelector("#authForm");
  if(af)af.addEventListener("submit",submitAuth);

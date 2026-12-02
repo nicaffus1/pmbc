@@ -149,3 +149,48 @@
 .nursery-card .nursery-slot-actions button[data-manage]{font-weight:400;border-color:transparent;background:transparent}
 .nursery-card .nursery-slot-actions button[data-manage][aria-expanded=true]{border-color:#8799ad55;background:#8799ad12}
 @media(max-width:360px){.nursery-card .nursery-month-nav h2{font-size:19px}.nursery-card .nursery-slot{margin:0;padding-inline:3px;gap:5px}.nursery-card .nursery-slot-actions button{padding-inline:7px}}
+
+/* Optional accessibility mode: local device setting, independent of theme. */
+.appearance-card .accessibility-toggle-row{border-top:1px solid #8799ad40;margin-top:12px;padding-top:14px}
+.appearance-card .accessibility-device-note{margin:12px 0 0}
+.accessible-mode{font-size:19px;--accessible-muted:#40566b;--accessible-focus:#006e80}
+.accessible-mode.dark-mode{--accessible-muted:#d0dce7;--accessible-focus:#9ae8ee}
+.accessible-mode #screen{font-size:19px;line-height:1.55;overflow-wrap:anywhere}
+.accessible-mode #screen h1{font-size:30px!important;line-height:1.25}
+.accessible-mode #screen h2{font-size:23px!important;line-height:1.35}
+.accessible-mode #screen h3{font-size:20px!important;line-height:1.35}
+.accessible-mode #screen h4{font-size:18px!important;line-height:1.4}
+.accessible-mode #screen :is(p,li,dd,dt,label,summary,.prayer-body,.resource-body,.bulletin-lines,.itemtitle,.workflow-row,.management-row,.more-menu-row,.feature-link,.prayer-person-name,.position-dropdown-name){font-size:18px!important;line-height:1.55}
+.accessible-mode #screen :is(small,.muted,.section-note,.eyebrow,.pill,.caption,.position-dropdown-count,.member-row-meta,.nursery-filled,.nursery-signup-state){font-size:16px!important;line-height:1.45}
+.accessible-mode #screen :is(small,.muted,.section-note){color:var(--accessible-muted)}
+.accessible-mode #screen :is(button,a.button,.button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,.field){font-size:18px!important;line-height:1.4;min-height:48px;max-width:100%}
+.accessible-mode #screen :is(button,.button){white-space:normal}
+.accessible-mode #screen :is(button[data-manage],button[data-action=join],button[data-action=cancel]){min-width:76px}
+.accessible-mode #screen :is(input[type=checkbox],input[type=radio]){min-width:24px;min-height:24px;accent-color:#167b88}
+.accessible-mode #screen .theme-toggle-row{min-height:58px;gap:14px}
+.accessible-mode #screen .theme-toggle-row input[role=switch]{flex-shrink:0;min-width:48px;min-height:30px}
+.accessible-mode #screen :is(summary,.management-row,.more-menu-row,.workflow-row,.feature-link){min-height:48px;padding-block:12px}
+.accessible-mode #screen :is(button,a,input,textarea,select,summary):focus-visible,.accessible-mode .bottom button:focus-visible,.accessible-mode .header-actions button:focus-visible{outline:3px solid var(--accessible-focus)!important;outline-offset:3px}
+.accessible-mode #screen .card{padding:16px}
+.accessible-mode #screen :is(.grid,.management-metrics,.ministry-action-pair,.nursery-invite-secondary){grid-template-columns:minmax(0,1fr)}
+.accessible-mode #screen :is(.row,.button-row,.nursery-slot,.nursery-slot-actions,.nursery-manage,.roster-actions,.directory-admin-actions,.visitor-action,.shift-time-row){flex-wrap:wrap}
+.accessible-mode #screen .nursery-slot{align-items:flex-start;gap:8px}
+.accessible-mode #screen .nursery-slot>div:first-child{flex:1 1 150px}
+.accessible-mode #screen .nursery-slot-actions{flex:0 1 auto;justify-content:flex-end}
+.accessible-mode #screen .nursery-month-nav h2{font-size:22px!important}
+.accessible-mode #screen .nursery-month-nav button{min-width:44px;padding:6px}
+.accessible-mode #screen .serve-section-tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.accessible-mode #screen .serve-section-tabs button{min-height:48px}
+.accessible-mode .brand strong{font-size:25px}
+.accessible-mode .header-actions button{min-width:48px;min-height:48px}
+.accessible-mode .bottom{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+.accessible-mode .bottom button{font-size:16px!important;font-weight:600;min-height:53px;gap:3px;line-height:1.2;justify-content:center}
+.accessible-mode .bottom button.active{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.accessible-mode .bottom .glyph svg{width:25px;height:25px}
+.accessible-mode #screen :is(.member-row-name,.member-row-meta,.unified-group-row>span,.workflow-row>span,.nursery-slot-label){min-width:0;overflow-wrap:anywhere}
+.accessible-mode #screen .member-row-toggle{flex-wrap:wrap;justify-content:space-between}
+.accessible-mode #screen .table-wrap{overflow-x:auto}
+.accessible-mode #screen :is(button,.button,a){touch-action:manipulation}
+.accessible-mode *, .accessible-mode *::before,.accessible-mode *::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
+@media(max-width:360px){.accessible-mode main{padding-inline:12px}.accessible-mode #screen .nursery-slot-actions{flex:1 1 100%;justify-content:flex-start}.accessible-mode .bottom button{font-size:15px!important}}
+@media print{.accessible-mode #screen{font-size:initial}.accessible-mode .bottom{display:none}}
