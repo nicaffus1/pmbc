@@ -1,6 +1,6 @@
 import {mountCalendarAdmin} from "./calendar-admin.js";
 import {managed} from "./ministry-permissions.js";
-import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js?v=132";
+import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js?v=133";
 import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=131";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
