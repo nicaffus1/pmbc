@@ -410,7 +410,7 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message","/groups-list","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/ministry-members","/ministry-message","/groups-list","/my-groups","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
@@ -421,6 +421,7 @@ export default{
    if(membershipRequest?(field(profile,"status")!=="pending"||field(profile,"role")!=="member"):field(profile,"status")!=="approved")return cors(fail(403,"Membership status does not permit this action."),origin);
    const path=new URL(request.url).pathname;
    if(path==="/ministry-members"){if(!workerAllowed(profile,input.scope))return cors(fail(403,"Ministry permission required."),origin);return cors(json({members:await approvedRoster(access)}),origin);}
+   if(path==="/my-groups"){const docs=await queryDocs(access,{from:[{collectionId:"contactGroups"}],where:{fieldFilter:{field:{fieldPath:"memberIds"},op:"ARRAY_CONTAINS",value:{stringValue:uid}}}});return cors(json({groups:docs.map(d=>({name:String(field(d,"name")||"Unnamed group")})).sort((a,b)=>a.name.localeCompare(b.name))}),origin);}
    if(path==="/groups-list")return cors(json(await unifiedGroups(access,plainProfile(profile))),origin);
    if(path==="/groups-save")return cors(json(await saveUnifiedGroup(access,plainProfile(profile),input)),origin);
    if(path==="/groups-import")return cors(json(await migrateGroups(access,plainProfile(profile))),origin);

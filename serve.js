@@ -1,4 +1,4 @@
-import {mountResponsibilities} from "./church-schedule.js?v=131";
+import {mountResponsibilities} from "./church-schedule.js?v=134";
 let stopResponsibilities=()=>{};
 import { mountSundayRoster } from "./sunday-roster.js?v=131";
 import { mountNursery } from "./nursery.js?v=131";
