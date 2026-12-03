@@ -1,7 +1,8 @@
 import {mountCalendarAdmin} from "./calendar-admin.js";
 import {managed} from "./ministry-permissions.js";
 import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js?v=133";
-import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=131";
+import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=134";
+import {dashboardMarkup,personalDetailMarkup,mountPersonalDetails} from "./my-providence.js";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
 let stopChurchCalendar=()=>{},stopHomeResponsibilities=()=>{};
@@ -17,7 +18,7 @@ import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js?v=130";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
-import { mountServe, unmountServe } from "./serve.js?v=131";
+import { mountServe, unmountServe } from "./serve.js?v=134";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
 import { mountNotifications, unmountNotifications } from "./notifications.js?v=131";
 import { mountVideos, unmountVideos } from "./videos.js?v=111";
@@ -262,8 +263,11 @@ function appearanceCard(){
 `;
 }
 function accountPage() {
+ const view=new URLSearchParams(location.hash.split("?")[1]||"").get("view");
+ if(isApproved()&&!review&&view!=="settings"){if(["groups","prayers","help"].includes(view))return '<div class="account-page my-providence">'+personalDetailMarkup(view)+'</div>';return '<div class="account-page my-providence">'+dashboardMarkup(profile)+welcomeMarkup()+'</div>';}
  return `<div class="account-page">
  ${accountError ? `<p role="alert" class="error">${escapeHTML(accountError)}</p>` : ""}
+ ${isApproved()&&!review?'<a class="my-back" href="#account">‹ My Providence</a>':""}
  ${user ? (review && isAdmin()? adminView() : account()) : form()}
  ${appearanceCard()}
 
@@ -339,7 +343,7 @@ function adminView() {
 const views = {members:()=>isAdmin()?membersPage():"<p>Administrator access required.</p>",connect, home, prayer, serve, more, notifications, videos, bulletin, visitor, missions, studies, groups, hymns, business, help, care, admin:adminHub,"ministry-admin":()=>'<a href="#admin-groups">Open Groups</a>',"admin-groups":()=>'<div id="unified-admin-root"></div>',"admin-communications":()=>'<div id="unified-admin-root"></div>',"admin-scheduling":()=>categoryMarkup(profile,"scheduling"),"admin-content":()=>categoryMarkup(profile,"content"),"admin-automations":()=>isAdmin()?'<a href="#admin">‹ Management Hub</a><h1>Automations</h1><div id="automation-page">'+automationHubMarkup()+'</div>':"<p>Administrator access required.</p>", answered, calendar:()=>'<div id="church-calendar"></div><div id="calendar-admin"></div>',directory:()=>'<div id="member-directory"></div>', account:accountPage};
 function navigate(next) {
  const route = next.split("?")[0];
- section = Object.hasOwn(views,route)?route:"home";render();
+ section = Object.hasOwn(views,route)?route:"home";if(section==="account"&&new URLSearchParams(next.split("?")[1]||"").get("review")!=="membership")review=null;render();
  if(section==="account"&&new URLSearchParams(next.split("?")[1]).get("review")==="membership"&&isAdmin())loadReview();
 }
 function render(){
@@ -360,7 +364,7 @@ function render(){
  screen.innerHTML=views[section]();
  if(section==="calendar"){stopChurchCalendar=mountChurchCalendar(screen.querySelector("#church-calendar"),user,profile);mountCalendarAdmin(screen.querySelector("#calendar-admin"),user,profile);}
  if(section==="directory")mountDirectory(screen.querySelector("#member-directory"),user,profile);
- if(section==="account"&&isApproved())mountWelcome(screen,user,profile);
+ if(section==="account"&&isApproved()){mountWelcome(screen,user,profile);const view=new URLSearchParams(location.hash.split("?")[1]||"").get("view");if(!review&&view!=="settings"){stopHomeResponsibilities=mountResponsibilities(screen.querySelector("#my-schedule"),user,profile,{dashboard:true});mountPersonalDetails(screen,user,["groups","prayers","help"].includes(view)?view:"");}}
  if(section==="admin-groups"||section==="admin-communications")mountUnifiedAdmin(screen.querySelector("#unified-admin-root"),user,profile,section==="admin-groups"?"groups":"communications");
  if(section==="admin-automations"&&isAdmin())mountAutomationHub(screen.querySelector("#automation-page"));
  if(section==="admin"&&isAdmin())mountAutomationHub(screen.querySelector(".compact-management-hub"));
