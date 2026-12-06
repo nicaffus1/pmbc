@@ -2,27 +2,26 @@ import {mountCalendarAdmin} from "./calendar-admin.js";
 import {managed} from "./ministry-permissions.js";
 import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js?v=133";
 import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=134";
-import {mountConnect} from "./connect.js?v=140";
 import {dashboardMarkup,personalDetailMarkup,mountPersonalDetails} from "./my-providence.js";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
-let stopChurchCalendar=()=>{},stopAccountResponsibilities=()=>{},stopConnect=()=>{};
+let stopChurchCalendar=()=>{},stopHomeResponsibilities=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
-import { membersPage, mountMembers } from "./member-admin.js?v=135";
+import { membersPage, mountMembers } from "./member-admin.js?v=131";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
-import { mountPrayer, unmountPrayer } from "./prayer.js?v=135";
+import { mountPrayer, unmountPrayer } from "./prayer.js?v=110";
 import { mountBulletin, unmountBulletin } from "./bulletin.js?v=118";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
-import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js?v=135";
+import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js";
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js?v=130";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";
-import { mountServe, unmountServe } from "./serve.js?v=136";
+import { mountServe, unmountServe } from "./serve.js?v=134";
 import { mountHomeUpdates, unmountHomeUpdates } from "./home-updates.js";
-import { mountNotifications, unmountNotifications } from "./notifications.js?v=140";
-import { mountVideos, unmountVideos, SERMONS_ARCHIVE_URL } from "./videos.js?v=137";
+import { mountNotifications, unmountNotifications } from "./notifications.js?v=131";
+import { mountVideos, unmountVideos } from "./videos.js?v=111";
 import { mountDailyVerse, unmountDailyVerse } from "./verse-of-day.js";
 import { mountFacebookPosts, unmountFacebookPosts } from "./facebook-posts.js?v=112";
 import {
@@ -161,12 +160,12 @@ function home() {
    <h1>Welcome</h1>
    <p>Worship. Pray. Connect. Serve.</p>
  </section>
+ ${isApproved()?'<div id="home-responsibilities"></div>':""}
  <section id="daily-verse" class="daily-verse card" aria-label="Verse of the Day"></section>
  <section class="card home-quick-menu" aria-label="Quick actions">
  <a href="#bulletin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><strong>This Week’s Bulletin</strong><span aria-hidden="true">›</span></a>
- <a href="${SERMONS_ARCHIVE_URL}" target="_blank" rel="noopener noreferrer" aria-label="Watch sermons on YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><strong>Sermons</strong><span aria-hidden="true">↗</span></a>
- <a href="https://giv.li/amnptg" target="_blank" rel="noopener noreferrer" aria-label="Give securely through Givelify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="6" r="4"/><path d="M16 4v4m-2-2h4M2 13h4l4-2h4a2 2 0 0 1 0 4h-3m-9-2v7h4l5 1 10-5a2 2 0 0 0-2-3l-3 1M6 13v7"/></svg><strong>Giving</strong><span aria-hidden="true">↗</span></a>
  <a href="#visitor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6m-3-3h6M3 21v-9l9-6 9 6v9H3Zm6 0v-6h6v6"/></svg><strong>Plan Your Visit</strong><span aria-hidden="true">›</span></a>
+ <a href="https://giv.li/amnptg" target="_blank" rel="noopener noreferrer" aria-label="Give securely through Givelify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="6" r="4"/><path d="M16 4v4m-2-2h4M2 13h4l4-2h4a2 2 0 0 1 0 4h-3m-9-2v7h4l5 1 10-5a2 2 0 0 0-2-3l-3 1M6 13v7"/></svg><strong>Giving</strong><span aria-hidden="true">↗</span></a>
  </section>
  <div id="updates-notice" class="notice" hidden></div>
  <section class="card home-updates" aria-label="Church updates">
@@ -221,7 +220,7 @@ function notifications(){
  return '<div id="notifications-root"></div>';
 }
 function videos(){
- return `<div class="videos-page compact-sermons"><a class="workflow-row" href="#admin-content">‹ Church Content</a><h1>Manage Sermons</h1>
+ return `<div class="videos-page compact-sermons"><h1>Sermons</h1>
   <a class="card sermon-external-row" href="https://www.providence.center/sermons/enduring-faith" target="_blank" rel="noopener noreferrer"><strong>Sermon Notes &amp; Resources</strong><span aria-hidden="true">↗</span></a>
  <div id="videos-page-list"><p class="muted">Loading sermons…</p></div></div>`;
 }
@@ -275,13 +274,28 @@ function accountPage() {
  </div>`;
 }
 function connect() {
- return '<div class="connect-messaging" id="connect-messaging"></div>';
+ const icons={
+  groups:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+  bible:'<path d="M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/>',
+  missions:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  church:'<path d="M12 2v6m-3-3h6M3 21v-9l9-6 9 6v9H3Zm6 0v-6h6v6"/>',
+  account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>'
+ };
+ const row=(name,label,href)=>'<a class="more-menu-row" href="'+href+'"><svg class="more-menu-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg><strong>'+label+'</strong><span aria-hidden="true">›</span></a>';
+ return '<div class="compact-more compact-connect"><h1>Connect</h1>'+
+ '<section class="card more-menu-group"><h2>Faith &amp; Fellowship</h2>'+
+ (isApproved()?row("groups","Ministry Groups","#groups"):"")+
+ row("bible","Bible Study &amp; Discipleship","#studies")+
+ row("missions","Missions &amp; Missionaries","#missions")+'</section>'+
+ '<section class="card more-menu-group"><h2>Get Connected</h2>'+
+ row("church","Plan Your Visit","#visitor")+
+ row("church","Church Calendar","#calendar")+
+ (isApproved()?row("groups","Member Directory","#directory"):"")+
+ (!isApproved()?row("account",user?"View Membership Status":"Member Sign In","#account"):"")+
+ '</section></div>';
 }
 function more() {
  const paths={
- groups:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
- bible:'<path d="M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/>',
- account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"/>',
  giving:'<circle cx="16" cy="6" r="4"/><path d="M16 4v4m-2-2h4M2 13h4l4-2h4a2 2 0 0 1 0 4h-3m-9-2v7h4l5 1 10-5a2 2 0 0 0-2-3l-3 1M6 13v7"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m5-1"/>',
@@ -296,15 +310,6 @@ function more() {
  const expand=(name,label,body)=>'<details class="more-menu-expand"><summary class="more-menu-row">'+icon(name)+'<strong>'+label+'</strong><span aria-hidden="true">›</span></summary><div class="more-menu-content">'+body+'</div></details>';
  return '<div class="compact-more"><h1>More</h1><div class="more-quick-actions"><button type="button" id="sharePmbcApp" class="more-quick-action">'+icon("share")+'<strong>Share App</strong></button><a class="more-quick-action" href="https://giv.li/amnptg" target="_blank" rel="noopener noreferrer" aria-label="Give securely through Givelify">'+icon("giving")+'<strong>Giving</strong></a></div><p class="section-note" id="sharePmbcStatus" role="status" aria-live="polite"></p>'+
  '<section class="card more-menu-group"><h2>Church Life</h2>'+(isApproved()?row("calendar","Business Meetings","#business"):"")+row("music","Digital Hymnal","#hymns")+'</section>'+
- '<section class="card more-menu-group"><h2>Faith &amp; Fellowship</h2>'+
- (isApproved()?row("groups","Ministry Groups","#groups"):"")+
- row("bible","Bible Study &amp; Discipleship","#studies")+
- row("globe","Missions &amp; Missionaries","#missions")+'</section>'+
- '<section class="card more-menu-group"><h2>Visit &amp; Membership</h2>'+
- row("church","Plan Your Visit","#visitor")+
- row("calendar","Church Calendar","#calendar")+
- (isApproved()?row("groups","Member Directory","#directory"):"")+
- (!isApproved()?row("account",user?"View Membership Status":"Member Sign In","#account"):"")+'</section>'+
  '<section class="card more-menu-group"><h2>Information</h2>'+expand("contact","Contact Us",contactUs())+expand("church","Church Information",churchInfo())+row("globe","Church Website","https://www.providence.center/",true)+'</section>'+
  (managed(profile).length?'<section class="card more-menu-group"><h2>Administration</h2>'+row("settings","Management Hub","#admin")+'</section>':"")+'<p class="more-menu-footer">Providence Missionary Baptist Church</p></div>';
 }
@@ -342,10 +347,7 @@ function navigate(next) {
  if(section==="account"&&new URLSearchParams(next.split("?")[1]).get("review")==="membership"&&isAdmin())loadReview();
 }
 function render(){
- const sermonEditor=section==="videos"&&canEditPage("sermons");
- const visibleSection=section==="videos"&&!sermonEditor?"home":section;
- stopConnect();stopConnect=()=>{};
- stopChurchCalendar();stopChurchCalendar=()=>{};stopAccountResponsibilities();stopAccountResponsibilities=()=>{};unmountDirectory();
+ stopChurchCalendar();stopChurchCalendar=()=>{};stopHomeResponsibilities();stopHomeResponsibilities=()=>{};unmountDirectory();
  unmountPrayer();
  unmountBulletin();
  unmountResourceHub();
@@ -359,17 +361,16 @@ function render(){
  unmountVideos();
  unmountDailyVerse();
  unmountFacebookPosts();
- screen.innerHTML=views[visibleSection]();
+ screen.innerHTML=views[section]();
  if(section==="calendar"){stopChurchCalendar=mountChurchCalendar(screen.querySelector("#church-calendar"),user,profile);mountCalendarAdmin(screen.querySelector("#calendar-admin"),user,profile);}
- if(section==="connect")stopConnect=mountConnect(screen.querySelector("#connect-messaging"),user,profile);
  if(section==="directory")mountDirectory(screen.querySelector("#member-directory"),user,profile);
- if(section==="account"&&isApproved()){mountWelcome(screen,user,profile);const view=new URLSearchParams(location.hash.split("?")[1]||"").get("view");if(!review&&view!=="settings"){stopAccountResponsibilities=mountResponsibilities(screen.querySelector("#my-schedule"),user,profile,{dashboard:true});mountPersonalDetails(screen,user,["groups","prayers","help"].includes(view)?view:"");}}
+ if(section==="account"&&isApproved()){mountWelcome(screen,user,profile);const view=new URLSearchParams(location.hash.split("?")[1]||"").get("view");if(!review&&view!=="settings"){stopHomeResponsibilities=mountResponsibilities(screen.querySelector("#my-schedule"),user,profile,{dashboard:true});mountPersonalDetails(screen,user,["groups","prayers","help"].includes(view)?view:"");}}
  if(section==="admin-groups"||section==="admin-communications")mountUnifiedAdmin(screen.querySelector("#unified-admin-root"),user,profile,section==="admin-groups"?"groups":"communications");
  if(section==="admin-automations"&&isAdmin())mountAutomationHub(screen.querySelector("#automation-page"));
  if(section==="admin"&&isAdmin())mountAutomationHub(screen.querySelector(".compact-management-hub"));
  if(section==="members" && isAdmin()) mountMembers(screen.querySelector("#members-admin"));
- if(visibleSection==="home"){mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
- if(sermonEditor) mountVideos(true,true);
+ if(section==="home"){stopHomeResponsibilities=mountResponsibilities(screen.querySelector("#home-responsibilities"),user,profile,{compact:true}); mountHomeUpdates(screen,user,profile);mountDailyVerse();mountFacebookPosts(); }
+ if(section==="videos") mountVideos(true,canEditPage("sermons"));
  if(section==="bulletin") mountBulletin(screen.querySelector("#bulletin-root"),canEditPage("bulletin"),isApproved());
  if(["missions","studies","groups","hymns"].includes(section)) mountResourceHub(screen.querySelector("#resource-root"),section,canEditPage(section),isApproved());
  if(section==="business") mountBusinessMeetings(screen.querySelector("#business-root"),user,profile);
@@ -379,7 +380,7 @@ function render(){
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {"admin-groups":"more","admin-communications":"more","admin-scheduling":"more","admin-content":"more","admin-automations":"more","ministry-admin":"more",calendar:"more",directory:"more",members:"more",visitor:"more",help:"serve",groups:"more",missions:"more",studies:"more",videos:"more",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[visibleSection] || visibleSection;
+ const parentTab = {"admin-groups":"more","admin-communications":"more","admin-scheduling":"more","admin-content":"more","admin-automations":"more","ministry-admin":"more",calendar:"connect",directory:"connect",members:"more",visitor:"connect",help:"serve",groups:"connect",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[section] || section;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);
@@ -389,7 +390,7 @@ function render(){
  if(bell)bell.classList.toggle("active",section==="notifications");
  const accountButton=document.getElementById("accountButton");
  if(accountButton){accountButton.classList.toggle("active",section==="account");accountButton.setAttribute("aria-current",section==="account"?"page":"false");}
- document.title="PMBC — "+(sermonEditor?"Manage Sermons":visibleSection[0].toUpperCase()+visibleSection.slice(1));
+ document.title="PMBC — "+section[0].toUpperCase()+section.slice(1);
  screen.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.go;}));
  screen.querySelectorAll("[data-authmode]").forEach(b=>b.addEventListener("click",()=>{authMode=b.dataset.authmode;accountError="";render()}));
  screen.querySelector("#sharePmbcApp")?.addEventListener("click",sharePmbcApp);

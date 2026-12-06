@@ -1,10 +1,7 @@
 // PMBC Prayer Wall — real Cloud Firestore data, no sample requests.
 import { db } from "./firebase.js";
-import {central} from "./automation-config.js";
-import { PUSH_SENDER_URL } from "./push-sender-config.js";
-import {prayerAdministrator, prayerCategories as categories} from "./prayer-config.js";
 import {
-  collection, doc, getDoc, setDoc, updateDoc,
+  collection, doc, addDoc, getDoc, setDoc, deleteDoc, updateDoc,
   serverTimestamp, increment, query, where, onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
@@ -24,9 +21,6 @@ let busy = false;
 let errors = [];
 let loaded = new Set();
 let selectedPrayerId = "";
-let linkedPrayerId = "";
-let submissionId = "";
-let notifying = "";
 let ownPrayerListeners = new Map();
 let prayerRefreshTimer = null;
 const PRAYER_COOLDOWN_MS = 60 * 60 * 1000;
@@ -38,35 +32,23 @@ function cooldownRemaining(id){
 
 function canSeePrivate(){return currentUser && currentProfile?.status === "approved";}
 function isAdmin(){return canSeePrivate() && currentProfile.role === "admin";}
-function adminTitle(){return prayerAdministrator(currentProfile);}
-function canModerate(p){return isAdmin()||(adminTitle()&&p.visibility==="members");}
-async function prayerAction(path,payload){
- const token=await currentUser.getIdToken();
- const response=await fetch(PUSH_SENDER_URL.replace(/\/$/,"")+path,{
-   method:"POST",
-   headers:{Authorization:"Bearer "+token,"content-type":"application/json"},
-   body:JSON.stringify(payload)
- });
- const result=await response.json();
- if(!response.ok)throw Error(result.error||"Unable to reach the Prayer service.");
- return result;
-}
+function canModerate(p){return isAdmin()||(canSeePrivate()&&currentProfile.pagePermissions?.includes("prayer")&&p.visibility==="members");}
 function setNotice(message, error = false){
  const el = currentRoot?.querySelector("#prayerNotice");
  if(el){el.hidden = !message;el.className = error ? "error" : "notice";el.textContent = message;}
 }
-const today=()=>central().date;
+const categories=["Health & Healing","Family & Relationships","Spiritual Growth","Salvation","Provision & Work","Grief & Comfort","Church & Missions","Other"];
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 function formatDate(timestamp){
  if(!timestamp?.toDate)return "Just now";
- return timestamp.toDate().toLocaleDateString(undefined,{timeZone:"America/Chicago",month:"short",day:"numeric",year:"numeric"});
+ return timestamp.toDate().toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 }
 function formatBeginningDate(date){const d=new Date(date+"T12:00:00Z");return Number.isNaN(d.getTime())?date:d.toLocaleDateString(undefined,{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"});}
 function escapeRequestText(text){return esc(text).replace(/\n/g,"<br>");}
 
 function baseScreen(){
  return `<h1>Prayer</h1>
- ${adminTitle()?`<p class="section-note">${adminTitle()}</p>`:""}
- <div id="prayerNotice" class="notice" role="status" hidden></div>
+ <div id="prayerNotice" class="notice" hidden></div>
  <details class="card prayer-composer" id="prayerComposer">
    <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><strong>Add Prayer Request</strong></summary>
    <form id="prayerForm" class="stack">
@@ -77,12 +59,13 @@ function baseScreen(){
      <textarea class="field prayer-textarea" name="text" id="requestText" maxlength="2000" minlength="3"
        rows="4" placeholder="How can we pray?" required></textarea>
      <label for="prayerCategory">Category</label><select class="field" name="category" id="prayerCategory">${categories.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
+     <label for="prayerStart">Request date</label><input class="field" type="date" name="beginDate" id="prayerStart" required value="${today()}" max="${today()}">
      <label for="requestVisibility">Who can see this request?</label>
      <select class="field" name="visibility" id="requestVisibility">
        <option value="members">Approved church members</option>
-       <option value="leadership">Church Administrators only</option>
+       <option value="leadership">Church administrators only</option>
      </select>
-     <p class="section-note">Leadership-only names and requests are visible only to you and Church Administrators.</p>
+     <p class="section-note">Leadership-only names and requests are visible only to you and church administrators.</p>
      <div id="prayerStatusSection" hidden>
        <label for="requestStatus">Request status</label>
        <select class="field" name="status" id="requestStatus">
@@ -126,11 +109,6 @@ function drawList(){
    return;
  }
  const visible=activeRequests();
- const openedFromNotice=linkedPrayerId&&visible.some(([id])=>id===linkedPrayerId);
- if(openedFromNotice){
-   selectedPrayerId=linkedPrayerId;
-   linkedPrayerId="";
- }
  const count=currentRoot.querySelector("#activePrayerCount");if(count)count.textContent=visible.length+" active";
  if(!visible.some(([id])=>id===selectedPrayerId))selectedPrayerId="";
  if(visible.length===0){
@@ -167,15 +145,8 @@ function drawList(){
      <small class="prayer-detail-meta">${esc(p.beginDate?formatBeginningDate(p.beginDate):formatDate(p.createdAt))}${p.category&&p.category!=="Uncategorized"?" · "+esc(p.category):""}</small>
      ${canEdit?`<button class="button outline prayer-edit-compact" type="button" data-edit-prayer="${esc(selectedPrayerId)}" aria-label="Edit, answer or remove prayer request">Manage</button>`:""}
    </div>
-   ${adminTitle()&&p.visibility==="members"
-     ? p.memberNoticeSentAt
-       ? '<small class="section-note">Members notified</small>'
-       : `<button class="button outline" type="button" data-notify-prayer="${esc(selectedPrayerId)}" ${notifying?"disabled":""}>${notifying===selectedPrayerId?"Sending…":"Notify All Members"}</button>`
-     : ""}
  </article>`;
- const selected=list.querySelector(".prayer-list-row.selected");
- selected?.append(details.firstElementChild);
- if(openedFromNotice)selected?.scrollIntoView({block:"nearest"});
+ list.querySelector(".prayer-list-row.selected")?.append(details.firstElementChild);
 }
 function syncPrayed(){
  const active=new Set(requestsById.keys());
@@ -252,7 +223,7 @@ function resetEdit(){
  form.elements.namedItem("text").placeholder="How can we pray?";
  subject.placeholder="Enter a name";
  form.elements.namedItem("status").value="active";
- toggleAnswer();
+ form.elements.namedItem("beginDate").value=today();toggleAnswer();
  currentRoot.querySelector("#savePrayer").textContent="Post Prayer Request";
  currentRoot.querySelector("#cancelPrayerEdit").hidden=true;
  currentRoot.querySelector("#prayerStatusSection").hidden=true;
@@ -279,16 +250,8 @@ async function submitPrayer(e){
  const suppliedText=String(f.elements.namedItem("text").value).trim();
  const visibility=f.elements.namedItem("visibility").value;
  const status=f.elements.namedItem("status").value;
- const category=f.elements.namedItem("category").value;
- const answeredDate=f.elements.namedItem("answeredDate").value;
- const answerText=f.elements.namedItem("answerText").value.trim();
- const existing=requestsById.get(activeEdit);
- const beginning=existing?.beginDate||(existing?.createdAt?.toDate
-   ? central(existing.createdAt.toDate()).date
-   : "");
- if(!categories.includes(category)||(status==="answered"&&(!answeredDate||answeredDate<beginning||answeredDate>today()||!answerText))){
-   setNotice("Check the category, answered date and how the prayer was answered.",true);return;
- }
+ const category=f.elements.namedItem("category").value,beginDate=f.elements.namedItem("beginDate").value,answeredDate=f.elements.namedItem("answeredDate").value,answerText=f.elements.namedItem("answerText").value.trim();
+ if(!categories.includes(category)||!beginDate||beginDate>today()||(status==="answered"&&(!answeredDate||answeredDate<beginDate||answeredDate>today()||!answerText))){setNotice("Enter valid dates, category and how the prayer was answered.",true);return;}
  const unspoken=f.elements.namedItem("unspoken").checked;
  const subjectName=unspoken?"Unspoken":String(f.elements.namedItem("subjectName").value).trim();
  const text=unspoken&&!suppliedText?"Unspoken prayer request.":suppliedText;
@@ -305,27 +268,27 @@ async function submitPrayer(e){
    setNotice("Choose a valid request status.",true);return;
  }
  busy=true;
- const marker=session;
  const btn=currentRoot.querySelector("#savePrayer");btn.disabled=true;
  try{
    if(activeEdit){
      await updateDoc(doc(db,"prayers",activeEdit),{
-       text,subjectName,visibility,status,category,answeredDate:status==="answered"?answeredDate:"",answerText:status==="answered"?answerText:"",updatedAt:serverTimestamp()
+       text,subjectName,visibility,status,category,beginDate,answeredDate:status==="answered"?answeredDate:"",answerText:status==="answered"?answerText:"",updatedAt:serverTimestamp()
      });
-     if(marker!==session)return;
      resetEdit();
      setNotice(status==="active"?"Your prayer request was updated.":"Request removed from the active prayer list.");
    }else{
-     submissionId ||= crypto.randomUUID();
-     await prayerAction("/prayer-request",{prayerId:submissionId,text,subjectName,visibility,category});
-     if(marker!==session)return;
-     submissionId="";
+     await addDoc(collection(db,"prayers"),{
+       text,subjectName,visibility,category,beginDate,answeredDate:"",answerText:"",status:"active",authorId:currentUser.uid,
+       authorName:currentProfile.displayName,
+       createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+     });
      resetEdit();
      setNotice("Your prayer request was posted to the prayer list.");
    }
  }catch(err){
-   if(marker===session)setNotice("Couldn't save the request. "+(err.message||"Please try again."),true);
- }finally{if(marker===session){busy=false;btn.disabled=false;}}
+   setNotice("Couldn't save the request ("+(err.code||"unknown error")+
+     "). Check your connection and Firestore rules.",true);
+ }finally{busy=false;if(btn?.isConnected)btn.disabled=false;}
 }
 async function markPrayed(id){
  const request=requestsById.get(id);
@@ -375,6 +338,7 @@ function edit(id){
  f.elements.namedItem("visibility").disabled=p.authorId!==currentUser.uid&&!isAdmin();
  f.elements.namedItem("status").value=p.status;
  f.elements.namedItem("category").value=categories.includes(p.category)?p.category:"Other";
+ f.elements.namedItem("beginDate").value=p.beginDate||(p.createdAt?.toDate?new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(p.createdAt.toDate()):"");
  toggleAnswer();
  currentRoot.querySelector("#savePrayer").textContent="Save Changes";
  currentRoot.querySelector("#cancelPrayerEdit").hidden=false;
@@ -383,29 +347,9 @@ function edit(id){
  currentRoot.querySelector("#prayerComposer").open=true;
  currentRoot.querySelector("#prayerComposer").scrollIntoView({behavior:"smooth",block:"start"});
 }
-async function notifyMembers(id){
- const request=requestsById.get(id);
- if(notifying||!adminTitle()||request?.visibility!=="members"||request.status!=="active"||request.memberNoticeSentAt)return;
- if(!window.confirm("Send a Prayer inbox notification and queue a phone alert for all approved members?"))return;
- const marker=session;
- notifying=id;
- drawList();
- try{
-   const result=await prayerAction("/prayer-notify",{prayerId:id});
-   if(marker!==session)return;
-   setNotice(result.alreadySent?"Members have already been notified about this request.":"Member notification published. Phone alerts are queued.");
- }catch(err){
-   if(marker===session)setNotice(err.message||"Unable to notify members. Please try again.",true);
- }finally{
-   if(marker===session){notifying="";drawList();}
- }
-}
 function handleClick(e){
  const b=e.target.closest("button");if(!b)return;
- if(b.dataset.notifyPrayer){
-   notifyMembers(b.dataset.notifyPrayer);
- }else if(b.dataset.selectPrayer){
-   linkedPrayerId="";
+ if(b.dataset.selectPrayer){
    selectedPrayerId=b.dataset.selectPrayer===selectedPrayerId?"":b.dataset.selectPrayer;
    drawList();
  }else if(b.dataset.prayed){
@@ -422,7 +366,7 @@ export function unmountPrayer(){
  for(const stop of ownPrayerListeners.values()){try{stop();}catch{}}
  if(prayerRefreshTimer!==null){clearInterval(prayerRefreshTimer);prayerRefreshTimer=null;}
  cleanup=[];requestsById=new Map();prayed=new Map();loaded=new Set();errors=[];
- ownPrayerListeners=new Map();selectedPrayerId="";linkedPrayerId="";submissionId="";notifying="";
+ ownPrayerListeners=new Map();selectedPrayerId="";
  currentRoot=null;currentUser=null;currentProfile=null;activeEdit=null;busy=false;
 }
 export function mountPrayer(root,user,profile){
@@ -434,7 +378,6 @@ export function mountPrayer(root,user,profile){
    <p class="notice">${!user?"Sign in through More to view member prayer requests.":"Your membership must be approved before you can access prayer requests."}</p>`;
    return;
  }
- linkedPrayerId=new URLSearchParams(location.hash.split("?")[1]||"").get("request")||"";
  root.innerHTML=baseScreen();
  root.querySelector("#prayerForm").addEventListener("submit",submitPrayer);
  root.querySelector("#requestStatus").addEventListener("change",toggleAnswer);
