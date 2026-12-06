@@ -4,6 +4,7 @@ import { PUSH_SENDER_URL } from "./push-sender-config.js";
 import { renderSermonLibrary } from "./sermon-manager.js?v=111";
 
 const CHANNEL="https://www.youtube.com/@providencembc4487";
+export const SERMONS_ARCHIVE_URL=CHANNEL+"/videos";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=s=>{
  const t=Date.parse(s);
@@ -44,7 +45,7 @@ function show(section,all,admin=false,identity=active){
   '<div id="sermon-results" class="video-grid">'+cards(items)+'</div>'+
   '<p id="sermon-empty" class="section-note" hidden>No recent sermons match your search.</p>'+
   '<div class="sermon-archive"><h2>Full Sermon Archive</h2><p>Browse all available videos and older sermons directly on our YouTube channel.</p>'+
-  '<a class="video-more-link" href="'+CHANNEL+'/videos" target="_blank" rel="noopener noreferrer">Browse our YouTube archive →</a></div>';
+  '<a class="video-more-link" href="'+SERMONS_ARCHIVE_URL+'" target="_blank" rel="noopener noreferrer">Browse our YouTube archive →</a></div>';
  const input=target.querySelector("#sermonSearch");
  const results=target.querySelector("#sermon-results");
  const empty=target.querySelector("#sermon-empty");
