@@ -65,8 +65,9 @@ test("phone inbox supports search, group chat, and private copies with targeted 
     await page.getByRole("button",{name:"‹ Inbox"}).click();
     await page.getByRole("button",{name:"New message"}).click();
     await page.getByRole("button",{name:/Announcement Send to/}).click();
-    await page.getByRole("button",{name:"Alice Baker"}).click();
-    await page.getByRole("button",{name:"Bob Clark"}).click();
+    const recipients=page.getByRole("dialog");
+    await recipients.getByRole("button",{name:"Alice Baker",exact:true}).click();
+    await recipients.getByRole("button",{name:"Bob Clark",exact:true}).click();
     await page.getByRole("button",{name:"Next"}).click();
     await page.getByRole("textbox",{name:"Message"}).fill("Church supper at 6.");
     await page.getByRole("button",{name:"Send announcement"}).click();
