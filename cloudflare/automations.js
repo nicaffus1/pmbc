@@ -1,4 +1,5 @@
 import {rosterRoute,nurseryRoute} from "../church-workflows.js";
+import {prayerAdministrator} from "../prayer-config.js";
 import {central,plus,next,nextMonth,monthlySlots,activeRoles,isOpen,unanswered,prayerRecipients,stalePrayer,settings,nurseryAlertRecipients,needsAlertRecipients} from "../automation-config.js";
 const BASE="https://nicaffus1.github.io/pmbc/";
 const idOf=d=>d.name.split("/").at(-1);
@@ -10,6 +11,14 @@ const map=docs=>new Map(docs.map(d=>[idOf(d),data(d)]));
 const filter=(fieldPath,value)=>({fieldFilter:{field:{fieldPath},op:"EQUAL",value:encode(value)}});
 const bodyText=parts=>parts.filter(Boolean).join("\n").slice(0,500);
 const uniq=values=>[...new Set(values)];
+export function queuedNoticeWrites(docName,id,notice,type,now){
+ const timestamp=now.toISOString();
+ const create=(path,values)=>({update:{name:docName(path),fields:values},currentDocument:{exists:false}});
+ return [
+  create("notifications/"+id,{...fields(notice),createdAt:{timestampValue:timestamp}}),
+  create("automationOutbox/"+id,fields({state:"pending",type,cursor:"",created:timestamp,sent:0,failed:0}))
+ ];
+}
 export async function scheduledAutomations(controller,env,api){
  const {serviceAccess,firestore,optionalDoc,queryDocs,eligibleTokens,sendOne,DATABASE}=api;
  const now=new Date(controller.scheduledTime),clock=central(now);
@@ -27,17 +36,18 @@ export async function scheduledAutomations(controller,env,api){
   const id="auto-"+type+"-"+key,recipients=uniq(recipientIds||[]);
   if(audience!=="members"&&!recipients.length)return;
   const notice={title,body:body.slice(0,500),kind,linkTab,...(linkRoute?{linkRoute}:{}),audience,active:true,createdBy:"system",...(audience==="members"?{}:{recipientIds:recipients})};
-  const write=newDoc("notifications/"+id,notice);write.update.fields.createdAt={timestampValue:now.toISOString()};
-  await commit([write,newDoc("automationOutbox/"+id,{state:"pending",type,cursor:"",created:now.toISOString(),sent:0,failed:0})]);
+  await commit(queuedNoticeWrites(docName,id,notice,type,now));
  }
  // Process at most one queue item per invocation and 20 pushes, under the Free subrequest cap.
  async function dispatch(){
   const pending=await query("automationOutbox",filter("state","pending"));
   const q=pending.sort((a,b)=>String(data(a).created).localeCompare(String(data(b).created)))[0];if(!q)return;
   const id=idOf(q),job=data(q),notice=await get("notifications/"+id),n=data(notice);
-  if(!notice||n.active!==true||!cfg[job.type]){await commit([patch("automationOutbox/"+id,{state:"cancelled"},q)]);return;}
+  const prayerAlert=["prayerRequest","prayerMembers"].includes(job.type);
+  const prayer=job.type==="prayerMembers"?data(await get("prayers/"+id.slice("prayer-members-".length))):null;
+  if(!notice||n.active!==true||(!prayerAlert&&!cfg[job.type])||(prayer&&(prayer.visibility!=="members"||prayer.status!=="active"))){await commit([patch("automationOutbox/"+id,{state:"cancelled"},q)]);return;}
   let recipients=n.recipientIds||[];
-  if(n.audience==="prayer-review"){const users=map(await query("users",filter("status","approved")));const eligible=new Set(prayerRecipients(users));recipients=recipients.filter(id=>eligible.has(id));}
+  if(n.audience==="prayer-review"){const users=map(await query("users",filter("status","approved")));const eligible=job.type==="prayerRequest"?[...users].filter(([,user])=>prayerAdministrator(user)).map(([id])=>id):prayerRecipients(users);recipients=recipients.filter(id=>eligible.includes(id));}
   const tokens=await eligibleTokens(access,n.audience==="members"?"members":"targeted",new Set(recipients));
   const remaining=tokens.filter(t=>t>job.cursor),batch=remaining.slice(0,20);
   // Claim batch before sending; crash may lose a batch, but never deliberately resend it.

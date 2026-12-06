@@ -7,14 +7,14 @@ import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
 let stopChurchCalendar=()=>{},stopHomeResponsibilities=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
-import { membersPage, mountMembers } from "./member-admin.js?v=131";
+import { membersPage, mountMembers } from "./member-admin.js?v=135";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
 import { auth, db } from "./firebase.js";
 import { PUSH_SENDER_URL } from "./push-sender-config.js";
-import { mountPrayer, unmountPrayer } from "./prayer.js?v=110";
+import { mountPrayer, unmountPrayer } from "./prayer.js?v=135";
 import { mountBulletin, unmountBulletin } from "./bulletin.js?v=118";
 import { mountResourceHub, unmountResourceHub } from "./resource-hub.js";
-import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js";
+import { mountAnsweredPrayers, unmountAnsweredPrayers } from "./answered-prayers.js?v=135";
 import { mountBusinessMeetings, unmountBusinessMeetings } from "./business-meetings.js";
 import { mountHelpBoard, unmountHelpBoard } from "./help-board.js?v=130";
 import { mountCareBoard, unmountCareBoard } from "./care-board.js";

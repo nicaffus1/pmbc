@@ -70,3 +70,11 @@ The first trusted administrator was established by manually setting their own `u
 - Firebase permissions for recurring signups and removed prayers are included in the source `firestore.rules`, which must be **published separately** to the project's Firestore Rules page.
 - Member prayer queries now include visibility + status; their Firestore composite indexes are declared in `firestore.indexes.json`. Creating this file in GitHub **does not deploy the indexes**. If Firebase reports a missing index on the Prayer Wall, create the corresponding Firestore index in the console or deploy the JSON with Firebase CLI; do not expose removed prayer requests by weakening security rules.
 - Test with non-sensitive records and both administrator and approved test member accounts before using these new features for church operations.
+
+## Prayer submission and member alerts
+
+- A new request gets its date from the time it is submitted in America/Chicago. Existing request dates are preserved.
+- The Cloudflare Worker saves the prayer and administrator inbox notification together. Every approved Church Administrator and assigned Prayer Administrator receives the notice. For leadership-only requests, the notice contains no names or request details. The original request is visible to Church Administrators and its author.
+- To assign a Prayer Administrator, open **Management Hub → Members**, select an approved member, and enable **Prayer Administrator** under page permissions.
+- On an active, member-visible prayer request, either administrator can select **Notify All Members** once per request. All approved members receive a generic inbox notice that opens the prayer. Phone alerts go through the existing quarter-hour queue to enabled devices.
+- Rollout order: deploy the Cloudflare Worker with the existing Firebase credential and cron trigger, publish the updated GitHub Pages app, then publish `firestore.rules` in Firebase. Current app clients must refresh before posting once the new rules are live. Verify with a test environment or test accounts before using real prayer information.
