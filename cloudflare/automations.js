@@ -1,5 +1,4 @@
 import {rosterRoute,nurseryRoute} from "../church-workflows.js";
-import {prayerAdministrator} from "../prayer-config.js";
 import {central,plus,next,nextMonth,monthlySlots,activeRoles,isOpen,unanswered,prayerRecipients,stalePrayer,settings,nurseryAlertRecipients,needsAlertRecipients} from "../automation-config.js";
 const BASE="https://nicaffus1.github.io/pmbc/";
 const idOf=d=>d.name.split("/").at(-1);
@@ -11,46 +10,6 @@ const map=docs=>new Map(docs.map(d=>[idOf(d),data(d)]));
 const filter=(fieldPath,value)=>({fieldFilter:{field:{fieldPath},op:"EQUAL",value:encode(value)}});
 const bodyText=parts=>parts.filter(Boolean).join("\n").slice(0,500);
 const uniq=values=>[...new Set(values)];
-export function queuedNoticeWrites(docName,id,notice,type,now){
- const timestamp=now.toISOString();
- const create=(path,values)=>({update:{name:docName(path),fields:values},currentDocument:{exists:false}});
- return [
-  create("notifications/"+id,{...fields(notice),createdAt:{timestampValue:timestamp}}),
-  create("automationOutbox/"+id,fields({state:"pending",type,cursor:"",created:timestamp,sent:0,failed:0}))
- ];
-}
-export async function commitFirestore(DATABASE,access,writes){
- const response=await fetch(DATABASE+":commit",{method:"POST",headers:{Authorization:"Bearer "+access,"content-type":"application/json"},body:JSON.stringify({writes})});
- if(response.ok)return true;
- const failure=await response.json().catch(()=>null);
- if([409,412].includes(response.status)||["ALREADY_EXISTS","ABORTED","FAILED_PRECONDITION"].includes(failure?.error?.status))return false;
- throw Error("Notification database commit failed ("+response.status+")");
-}
-export async function dispatchQueuedNotice(access,q,cfg,api){
- if(!q||data(q).state!=="pending")return;
- const {DATABASE,optionalDoc,queryDocs,eligibleTokens,sendOne}=api;
- const get=path=>optionalDoc(access,path);
- const query=(collectionId,where)=>queryDocs(access,{from:[{collectionId}],where});
- const commit=writes=>commitFirestore(DATABASE,access,writes);
- const patch=(path,obj,doc)=>({update:{name:DATABASE.split("/v1/")[1]+"/"+path,fields:fields(obj)},
-  updateMask:{fieldPaths:Object.keys(obj)},currentDocument:{updateTime:doc.updateTime}});
-  const id=idOf(q),job=data(q),notice=await get("notifications/"+id),n=data(notice);
-  const alwaysSend=["prayerRequest","prayerMembers","connectMessage"].includes(job.type);
-  const prayer=job.type==="prayerMembers"?data(await get("prayers/"+id.slice("prayer-members-".length))):null;
-  if(!notice||n.active!==true||(!alwaysSend&&!cfg[job.type])||(prayer&&(prayer.visibility!=="members"||prayer.status!=="active"))){await commit([patch("automationOutbox/"+id,{state:"cancelled"},q)]);return;}
-  let recipients=n.recipientIds||[];
-  if(job.type==="connectMessage"&&n.groupId){const group=data(await get("contactGroups/"+n.groupId));recipients=recipients.filter(uid=>group.memberIds?.includes(uid));}
-  if(n.audience==="prayer-review"){const users=map(await query("users",filter("status","approved")));const eligible=job.type==="prayerRequest"?[...users].filter(([,user])=>prayerAdministrator(user)).map(([id])=>id):prayerRecipients(users);recipients=recipients.filter(id=>eligible.includes(id));}
-  const tokens=await eligibleTokens(access,n.audience==="members"?"members":"targeted",new Set(recipients));
-  const remaining=tokens.filter(t=>t>job.cursor),batch=remaining.slice(0,20);
-  // Claim batch before sending; crash may lose a batch, but never deliberately resend it.
-  // A claimed job is visible in logs and can be investigated without exposing tokens.
-  const path="automationOutbox/"+id;
-  if(!await commit([patch(path,{state:"sending",cursor:batch.at(-1)||job.cursor},q)]))return;
-  let sent=0,failed=0;for(let i=0;i<batch.length;i+=5){const result=await Promise.all(batch.slice(i,i+5).map(t=>sendOne(access,t,notice,id)));sent+=result.filter(Boolean).length;failed+=result.filter(v=>!v).length;}
-  const claimed=await get(path);await commit([patch(path,{state:remaining.length>batch.length?"pending":"done",sent:(job.sent||0)+sent,failed:(job.failed||0)+failed},claimed)]);
-  console.log("PMBC automation dispatch",id,sent,failed);
-}
 export async function scheduledAutomations(controller,env,api){
  const {serviceAccess,firestore,optionalDoc,queryDocs,eligibleTokens,sendOne,DATABASE}=api;
  const now=new Date(controller.scheduledTime),clock=central(now);
@@ -60,20 +19,34 @@ export async function scheduledAutomations(controller,env,api){
  const query=async (path,where)=>{const bits=path.split("/"),collectionId=bits.pop(),parent=bits.length?"/"+bits.join("/"):"";if(!parent)return queryDocs(access,{from:[{collectionId}],...(where?{where}:{})});const result=await firestore(DATABASE+parent+":runQuery",access,"POST",{structuredQuery:{from:[{collectionId}],...(where?{where}:{})}});return result.flatMap(x=>x.document?[x.document]:[]);};
  const root=DATABASE.split("/v1/")[1].replace(/\/documents$/,"");
  const docName=path=>root+"/documents/"+path;
- const commit=writes=>commitFirestore(DATABASE,access,writes);
+ const commit=async writes=>{const response=await fetch(DATABASE+":commit",{method:"POST",headers:{Authorization:"Bearer "+access,"content-type":"application/json"},body:JSON.stringify({writes})});if(response.status===409||response.status===412)return false;if(!response.ok)throw Error("Automation database commit failed ("+response.status+")");return true;};
  const newDoc=(path,obj)=>({update:{name:docName(path),fields:fields(obj)},currentDocument:{exists:false}});
+ const patch=(path,obj,doc)=>({update:{name:docName(path),fields:fields(obj)},updateMask:{fieldPaths:Object.keys(obj)},currentDocument:{updateTime:doc.updateTime}});
  // Atomic inbox + delivery queue: duplicate cron invocations cannot create duplicate notices.
  async function publish(type,key,title,body,kind,linkTab,recipientIds,audience="targeted",linkRoute=""){
   const id="auto-"+type+"-"+key,recipients=uniq(recipientIds||[]);
   if(audience!=="members"&&!recipients.length)return;
   const notice={title,body:body.slice(0,500),kind,linkTab,...(linkRoute?{linkRoute}:{}),audience,active:true,createdBy:"system",...(audience==="members"?{}:{recipientIds:recipients})};
-  await commit(queuedNoticeWrites(docName,id,notice,type,now));
+  const write=newDoc("notifications/"+id,notice);write.update.fields.createdAt={timestampValue:now.toISOString()};
+  await commit([write,newDoc("automationOutbox/"+id,{state:"pending",type,cursor:"",created:now.toISOString(),sent:0,failed:0})]);
  }
- // One job and up to 20 devices per scheduled invocation.
+ // Process at most one queue item per invocation and 20 pushes, under the Free subrequest cap.
  async function dispatch(){
   const pending=await query("automationOutbox",filter("state","pending"));
-  const next=pending.sort((a,b)=>String(data(a).created).localeCompare(String(data(b).created)))[0];
-  await dispatchQueuedNotice(access,next,cfg,api);
+  const q=pending.sort((a,b)=>String(data(a).created).localeCompare(String(data(b).created)))[0];if(!q)return;
+  const id=idOf(q),job=data(q),notice=await get("notifications/"+id),n=data(notice);
+  if(!notice||n.active!==true||!cfg[job.type]){await commit([patch("automationOutbox/"+id,{state:"cancelled"},q)]);return;}
+  let recipients=n.recipientIds||[];
+  if(n.audience==="prayer-review"){const users=map(await query("users",filter("status","approved")));const eligible=new Set(prayerRecipients(users));recipients=recipients.filter(id=>eligible.has(id));}
+  const tokens=await eligibleTokens(access,n.audience==="members"?"members":"targeted",new Set(recipients));
+  const remaining=tokens.filter(t=>t>job.cursor),batch=remaining.slice(0,20);
+  // Claim batch before sending; crash may lose a batch, but never deliberately resend it.
+  // A claimed job is visible in logs and can be investigated without exposing tokens.
+  const path="automationOutbox/"+id;
+  if(!await commit([patch(path,{state:"sending",cursor:batch.at(-1)||job.cursor},q)]))return;
+  let sent=0,failed=0;for(let i=0;i<batch.length;i+=5){const result=await Promise.all(batch.slice(i,i+5).map(t=>sendOne(access,t,notice,id)));sent+=result.filter(Boolean).length;failed+=result.filter(v=>!v).length;}
+  const claimed=await get(path);await commit([patch(path,{state:remaining.length>batch.length?"pending":"done",sent:(job.sent||0)+sent,failed:(job.failed||0)+failed},claimed)]);
+  console.log("PMBC automation dispatch",id,sent,failed);
  }
  // Plan at 9am Central; other quarter-hours deliver the saved queue.
  if(clock.hour!==9||now.getUTCMinutes()!==0){await dispatch();return;}

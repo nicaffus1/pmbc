@@ -5,7 +5,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --check worker.js && node --check automations.js && node --check ../automation-config.js",
-    "test": "node --test automations.test.js church-workflows.test.js prayer-notices.test.js"
+    "test": "node --test automations.test.js church-workflows.test.js"
   },
   "dependencies": {
     "jose": "^6.0.0"
