@@ -334,7 +334,7 @@
 @media(max-width:380px){.giving-home-link{padding:12px;gap:7px}.giving-home-link>span{font-size:12px}.giving-home-link strong{font-size:13px}}
 
 /* Six equally sized navigation tabs. */
-.bottom{grid-template-columns:repeat(6,minmax(0,1fr))}
+.bottom{grid-template-columns:repeat(5,minmax(0,1fr))}
 .bottom button{min-width:0;min-height:49px;padding:4px 1px;justify-content:center}
 .bottom button[data-tab="videos"] .glyph{font-size:20px;line-height:1.5}
 
@@ -636,7 +636,7 @@ html.dark-mode{color-scheme:dark;background:#0b1420;color:#e3edf5}
 }
 
 /* Uniform bottom navigation icon and label baselines. */
-.bottom{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;column-gap:0;padding:6px max(2px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left));box-sizing:border-box}
+.bottom{grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;column-gap:0;padding:6px max(2px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left));box-sizing:border-box}
 .bottom button{display:grid;grid-template-rows:28px 15px;justify-items:center;align-content:center;align-items:center;justify-content:stretch;gap:4px;padding:4px 0;min-width:0;min-height:55px;font:500 11px/15px inherit;font-family:inherit;font-size:11px;font-weight:500;line-height:15px;text-align:center;white-space:nowrap;box-sizing:border-box}
 .bottom button.active{font-weight:700}.bottom button .glyph,.bottom button[data-tab="videos"] .glyph{display:flex;align-items:center;justify-content:center;width:28px;height:28px;line-height:1;font-size:24px;flex:none}.bottom .glyph svg{display:block;width:24px;height:24px;flex:none}.bottom button>span:last-child{display:block;line-height:15px;max-width:100%}.brand img{background:transparent;object-fit:contain}.dark-mode .brand img:not([data-transparent="true"]){mix-blend-mode:multiply}.dark-mode .brand img[data-transparent="true"]{filter:drop-shadow(0 0 1px #ffffff55)}
 @media(max-width:350px){.bottom button{font-size:10px;gap:3px}.bottom .glyph svg{width:22px;height:22px}}
