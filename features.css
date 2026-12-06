@@ -215,3 +215,28 @@
 
 /* My Providence — personal dashboard, existing church navigation retained. */
 .my-profile-card{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;padding:15px}.my-profile-card>span:nth-child(2){flex:1;min-width:0;display:grid;gap:3px}.my-profile-card strong{font-size:20px;overflow-wrap:anywhere}.my-profile-card small{font-size:13px}.my-initial{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:50%;background:#246477;color:white;font-size:24px;font-weight:700}.my-dashboard-section h2{margin:0 0 6px;font-size:18px}.my-section-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.my-section-heading a,.my-back{font-size:14px;display:inline-block;padding:8px 0;text-decoration:none}.my-dashboard-section .workflow-row{min-height:48px;gap:10px}.my-dashboard-section .workflow-row strong{font-size:16px;font-weight:650}.my-dashboard-section .workflow-row small{font-size:13px;overflow-wrap:anywhere}.accessible-mode .my-dashboard-section .workflow-row strong{font-size:19px}.accessible-mode .my-profile-card small,.accessible-mode .my-back,.accessible-mode .my-section-heading a{font-size:18px}
+
+.connect-toolbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.connect-toolbar > .button {margin:0}
+.connect-tabs {display:flex;flex-wrap:wrap;gap:4px;background:#8799ad22;border-radius:12px;padding:3px}
+.connect-tabs button {border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;padding:8px 12px;min-height:38px;cursor:pointer}
+.connect-tabs button[aria-pressed=true] {background:#164c72;color:white;font-weight:650}
+.connect-messaging button:focus-visible {outline:2px solid #168a94;outline-offset:2px}
+.connect-row {display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border:0;border-bottom:1px solid #8799ad40;background:transparent;color:inherit;text-align:left;padding:10px 4px;font:inherit;cursor:pointer}
+.connect-row strong {flex:1;min-width:0;overflow-wrap:anywhere}
+.connect-row small {flex:0 1 auto;text-align:right}
+.connect-unread {border-inline-start:3px solid #209ba3;padding-inline-start:8px}
+[data-connect-picker] {border:1px solid #8799ad66;border-radius:12px;padding:12px;margin-bottom:12px}
+[data-connect-picker] label {display:block;font-weight:600;margin-bottom:6px}
+[data-connect-people] {max-height:230px;overflow:auto}
+[data-connect-title] {margin:12px 0 8px;overflow-wrap:anywhere}
+.connect-history {display:flex;flex-direction:column;gap:9px;overflow:auto;max-height:43vh;min-height:95px;padding:4px 2px;margin:8px 0 14px}
+.connect-message {align-self:flex-start;max-width:88%;background:#8799ad22;border-radius:13px;padding:8px 11px}
+.connect-message-own {align-self:flex-end;background:#188a9322}
+.connect-message small {font-size:.76rem}
+.connect-message p {white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0}
+.connect-compose {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:end}
+.connect-compose label {grid-column:1/-1;font-weight:600}
+.connect-compose textarea {width:100%;min-width:0;margin:0;resize:vertical}
+.connect-compose button {margin:0}
+.accessible-mode .connect-tabs button {min-height:48px}

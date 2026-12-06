@@ -411,7 +411,7 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/prayer-request","/prayer-notify","/ministry-members","/ministry-message","/groups-list","/my-groups","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/prayer-request","/prayer-notify","/ministry-members","/ministry-message","/groups-list","/my-groups","/connect-roster","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
@@ -425,7 +425,16 @@ export default{
     return cors(json(await prayerAction(path,input,uid,profile,access,{DATABASE,queryDocs,optionalDoc,plainProfile})),origin);
    }
    if(path==="/ministry-members"){if(!workerAllowed(profile,input.scope))return cors(fail(403,"Ministry permission required."),origin);return cors(json({members:await approvedRoster(access)}),origin);}
-   if(path==="/my-groups"){const docs=await queryDocs(access,{from:[{collectionId:"contactGroups"}],where:{fieldFilter:{field:{fieldPath:"memberIds"},op:"ARRAY_CONTAINS",value:{stringValue:uid}}}});return cors(json({groups:docs.map(d=>({name:String(field(d,"name")||"Unnamed group")})).sort((a,b)=>a.name.localeCompare(b.name))}),origin);}
+   if(path==="/my-groups"||path==="/connect-roster"){
+    const myGroups=queryDocs(access,{
+     from:[{collectionId:"contactGroups"}],
+     where:{fieldFilter:{field:{fieldPath:"memberIds"},op:"ARRAY_CONTAINS",value:{stringValue:uid}}}
+    });
+    const [docs,members]=await Promise.all([myGroups,path==="/connect-roster"?approvedRoster(access):null]);
+    const groups=docs.map(d=>({id:d.name.split("/").at(-1),name:String(field(d,"name")||"Unnamed group")}))
+     .sort((a,b)=>a.name.localeCompare(b.name));
+    return cors(json(members?{groups,members}:{groups}),origin);
+   }
    if(path==="/groups-list")return cors(json(await unifiedGroups(access,plainProfile(profile))),origin);
    if(path==="/groups-save")return cors(json(await saveUnifiedGroup(access,plainProfile(profile),input)),origin);
    if(path==="/groups-import")return cors(json(await migrateGroups(access,plainProfile(profile))),origin);
