@@ -2,10 +2,11 @@ import {mountCalendarAdmin} from "./calendar-admin.js";
 import {managed} from "./ministry-permissions.js";
 import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js?v=133";
 import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=134";
+import {mountConnect} from "./connect.js?v=138";
 import {dashboardMarkup,personalDetailMarkup,mountPersonalDetails} from "./my-providence.js";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";
-let stopChurchCalendar=()=>{},stopAccountResponsibilities=()=>{};
+let stopChurchCalendar=()=>{},stopAccountResponsibilities=()=>{},stopConnect=()=>{};
 import {automationHubMarkup,mountAutomationHub} from "./admin-automations.js";
 import { membersPage, mountMembers } from "./member-admin.js?v=135";
 // PMBC live member access. Registration remains disabled until Firestore rules are published.
@@ -274,28 +275,13 @@ function accountPage() {
  </div>`;
 }
 function connect() {
- const icons={
-  groups:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
-  bible:'<path d="M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/>',
-  missions:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
-  church:'<path d="M12 2v6m-3-3h6M3 21v-9l9-6 9 6v9H3Zm6 0v-6h6v6"/>',
-  account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>'
- };
- const row=(name,label,href)=>'<a class="more-menu-row" href="'+href+'"><svg class="more-menu-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg><strong>'+label+'</strong><span aria-hidden="true">›</span></a>';
- return '<div class="compact-more compact-connect"><h1>Connect</h1>'+
- '<section class="card more-menu-group"><h2>Faith &amp; Fellowship</h2>'+
- (isApproved()?row("groups","Ministry Groups","#groups"):"")+
- row("bible","Bible Study &amp; Discipleship","#studies")+
- row("missions","Missions &amp; Missionaries","#missions")+'</section>'+
- '<section class="card more-menu-group"><h2>Get Connected</h2>'+
- row("church","Plan Your Visit","#visitor")+
- row("church","Church Calendar","#calendar")+
- (isApproved()?row("groups","Member Directory","#directory"):"")+
- (!isApproved()?row("account",user?"View Membership Status":"Member Sign In","#account"):"")+
- '</section></div>';
+ return '<div class="connect-messaging" id="connect-messaging"></div>';
 }
 function more() {
  const paths={
+ groups:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+ bible:'<path d="M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/>',
+ account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"/>',
  giving:'<circle cx="16" cy="6" r="4"/><path d="M16 4v4m-2-2h4M2 13h4l4-2h4a2 2 0 0 1 0 4h-3m-9-2v7h4l5 1 10-5a2 2 0 0 0-2-3l-3 1M6 13v7"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m5-1"/>',
@@ -310,6 +296,15 @@ function more() {
  const expand=(name,label,body)=>'<details class="more-menu-expand"><summary class="more-menu-row">'+icon(name)+'<strong>'+label+'</strong><span aria-hidden="true">›</span></summary><div class="more-menu-content">'+body+'</div></details>';
  return '<div class="compact-more"><h1>More</h1><div class="more-quick-actions"><button type="button" id="sharePmbcApp" class="more-quick-action">'+icon("share")+'<strong>Share App</strong></button><a class="more-quick-action" href="https://giv.li/amnptg" target="_blank" rel="noopener noreferrer" aria-label="Give securely through Givelify">'+icon("giving")+'<strong>Giving</strong></a></div><p class="section-note" id="sharePmbcStatus" role="status" aria-live="polite"></p>'+
  '<section class="card more-menu-group"><h2>Church Life</h2>'+(isApproved()?row("calendar","Business Meetings","#business"):"")+row("music","Digital Hymnal","#hymns")+'</section>'+
+ '<section class="card more-menu-group"><h2>Faith &amp; Fellowship</h2>'+
+ (isApproved()?row("groups","Ministry Groups","#groups"):"")+
+ row("bible","Bible Study &amp; Discipleship","#studies")+
+ row("globe","Missions &amp; Missionaries","#missions")+'</section>'+
+ '<section class="card more-menu-group"><h2>Visit &amp; Membership</h2>'+
+ row("church","Plan Your Visit","#visitor")+
+ row("calendar","Church Calendar","#calendar")+
+ (isApproved()?row("groups","Member Directory","#directory"):"")+
+ (!isApproved()?row("account",user?"View Membership Status":"Member Sign In","#account"):"")+'</section>'+
  '<section class="card more-menu-group"><h2>Information</h2>'+expand("contact","Contact Us",contactUs())+expand("church","Church Information",churchInfo())+row("globe","Church Website","https://www.providence.center/",true)+'</section>'+
  (managed(profile).length?'<section class="card more-menu-group"><h2>Administration</h2>'+row("settings","Management Hub","#admin")+'</section>':"")+'<p class="more-menu-footer">Providence Missionary Baptist Church</p></div>';
 }
@@ -349,6 +344,7 @@ function navigate(next) {
 function render(){
  const sermonEditor=section==="videos"&&canEditPage("sermons");
  const visibleSection=section==="videos"&&!sermonEditor?"home":section;
+ stopConnect();stopConnect=()=>{};
  stopChurchCalendar();stopChurchCalendar=()=>{};stopAccountResponsibilities();stopAccountResponsibilities=()=>{};unmountDirectory();
  unmountPrayer();
  unmountBulletin();
@@ -365,6 +361,7 @@ function render(){
  unmountFacebookPosts();
  screen.innerHTML=views[visibleSection]();
  if(section==="calendar"){stopChurchCalendar=mountChurchCalendar(screen.querySelector("#church-calendar"),user,profile);mountCalendarAdmin(screen.querySelector("#calendar-admin"),user,profile);}
+ if(section==="connect")stopConnect=mountConnect(screen.querySelector("#connect-messaging"),user,profile);
  if(section==="directory")mountDirectory(screen.querySelector("#member-directory"),user,profile);
  if(section==="account"&&isApproved()){mountWelcome(screen,user,profile);const view=new URLSearchParams(location.hash.split("?")[1]||"").get("view");if(!review&&view!=="settings"){stopAccountResponsibilities=mountResponsibilities(screen.querySelector("#my-schedule"),user,profile,{dashboard:true});mountPersonalDetails(screen,user,["groups","prayers","help"].includes(view)?view:"");}}
  if(section==="admin-groups"||section==="admin-communications")mountUnifiedAdmin(screen.querySelector("#unified-admin-root"),user,profile,section==="admin-groups"?"groups":"communications");
@@ -382,7 +379,7 @@ function render(){
  if(section==="prayer") mountPrayer(screen.querySelector("#prayer-root"),user,profile);
  if(section==="answered") mountAnsweredPrayers(screen.querySelector("#answered-root"),user,profile);
  if(section==="serve") mountServe(screen.querySelector("#serve-root"),user,profile);
- const parentTab = {"admin-groups":"more","admin-communications":"more","admin-scheduling":"more","admin-content":"more","admin-automations":"more","ministry-admin":"more",calendar:"connect",directory:"connect",members:"more",visitor:"connect",help:"serve",groups:"connect",videos:"more",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[visibleSection] || visibleSection;
+ const parentTab = {"admin-groups":"more","admin-communications":"more","admin-scheduling":"more","admin-content":"more","admin-automations":"more","ministry-admin":"more",calendar:"more",directory:"more",members:"more",visitor:"more",help:"serve",groups:"more",missions:"more",studies:"more",videos:"more",business:"more",answered:"prayer",bulletin:"home",studies:"connect",missions:"connect",hymns:"more",admin:"more",care:"more"}[visibleSection] || visibleSection;
  navTabs.forEach(button=>{
    const active = button.dataset.tab === parentTab;
    button.classList.toggle("active",active);
