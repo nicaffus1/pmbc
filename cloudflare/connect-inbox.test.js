@@ -48,6 +48,7 @@ test("phone inbox supports search, group chat, and private copies with targeted 
   const browser=await chromium.launch({headless:true});
   try {
     const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
+    page.setDefaultTimeout(8000);
     await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root" class="connect-messaging"></div>');
     await page.addStyleTag({content:css});
     await page.addScriptTag({content:mocks+source+'\nmountConnect(document.querySelector("#root"),{uid:"viewer",getIdToken:async()=>""},{status:"approved"});'});

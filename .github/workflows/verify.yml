@@ -60,7 +60,7 @@ jobs:
         run: cloudflare/node_modules/.bin/firebase emulators:exec --project demo-pmbc --only firestore "node --test cloudflare/connect-rules.test.js"
 
   connect-inbox:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
