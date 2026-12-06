@@ -2,7 +2,7 @@ import {mountCalendarAdmin} from "./calendar-admin.js";
 import {managed} from "./ministry-permissions.js";
 import {hubMarkup,categoryMarkup,mountUnifiedAdmin} from "./unified-admin.js?v=133";
 import {mountChurchCalendar,mountResponsibilities} from "./church-schedule.js?v=134";
-import {mountConnect} from "./connect.js?v=138";
+import {mountConnect} from "./connect.js?v=139";
 import {dashboardMarkup,personalDetailMarkup,mountPersonalDetails} from "./my-providence.js";
 import {welcomeMarkup,mountWelcome} from "./member-welcome.js";
 import {mountDirectory,unmountDirectory} from "./member-directory.js";

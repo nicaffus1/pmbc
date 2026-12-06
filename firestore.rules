@@ -1014,7 +1014,8 @@ service cloud.firestore {
     }
     function connectMessage(data) {
       return data.keys().hasAll(['sender','text','sentAt'])
-        && data.keys().hasOnly(['sender','text','sentAt'])
+        && data.keys().hasOnly(['sender','text','sentAt','kind'])
+        && data.get('kind','conversation') in ['conversation','announcement']
         && data.sender == request.auth.uid
         && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
         && data.text.matches('(?s).*[^[:space:]].*')
@@ -1078,6 +1079,7 @@ service cloud.firestore {
         allow read: if connectGroupMember(groupId);
         allow create: if connectGroupMember(groupId) && connectMessageId(messageId)
           && connectMessage(request.resource.data)
+          && request.resource.data.get('kind','conversation') == 'conversation'
           && connectMessageMatchesParent(getAfter(/databases/$(database)/documents/connectGroups/$(groupId)).data, messageId);
       }
     }
