@@ -13,3 +13,7 @@ FACEBOOK_PAGE_ID = "108415754146503"
 
 [triggers]
 crons = ["*/15 * * * *"]
+
+# Leave the Facebook feed disabled in previews.
+[previews.vars]
+FACEBOOK_PAGE_ID = ""
