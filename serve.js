@@ -748,7 +748,7 @@ export function mountServe(container,user,userProfile){
    return;
  }
  root.innerHTML=`<h1>Serve</h1>
- <a class="card workflow-row my-responsibilities-link" href="#serve?section=mine"><strong>My Responsibilities</strong><span aria-hidden="true">›</span></a><div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="worship" aria-pressed="true">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button><button type="button" data-serve-section="needs" aria-pressed="false">Church Needs</button></div>
+ <a class="card workflow-row my-responsibilities-link" href="#serve?section=mine"><strong>My Responsibilities</strong><span aria-hidden="true">›</span></a><div class="serve-section-tabs" role="group" aria-label="Serve section"><button type="button" data-serve-section="needs" aria-pressed="true">Church Needs</button><button type="button" data-serve-section="worship" aria-pressed="false">Worship Services</button><button type="button" data-serve-section="nursery" aria-pressed="false">Nursery &amp; CC</button></div>
  <div id="serveSection"></div>`;
  const panel=root.querySelector("#serveSection");
  const selectSection=section=>{
@@ -762,6 +762,11 @@ export function mountServe(container,user,userProfile){
   else stopSundayRoster=mountSundayRoster(panel,account,profile);
  };
  for(const b of root.querySelectorAll("[data-serve-section]"))b.addEventListener("click",()=>{if(b.getAttribute("aria-pressed")!=="true")selectSection(b.dataset.serveSection);});
- const requested=new URLSearchParams(location.hash.split("?")[1]).get("section");const initial=["needs","nursery","mine"].includes(requested)?requested:"worship";
+ const route=new URLSearchParams(location.hash.split("?")[1]);
+ const requested=route.get("section");
+ const hasWorshipDetails=["service","date","role"].some(key=>route.has(key));
+ const initial=["needs","worship","nursery","mine"].includes(requested)
+  ? requested
+  : hasWorshipDetails?"worship":"needs";
  selectSection(initial);
 }
