@@ -28,11 +28,11 @@ before(async()=>{
 });
 after(()=>environment?.cleanup());
 
-function send(db,type,id,sender,{members,text="Hello!",messageId=message,reportedSender=sender}={}) {
+function send(db,type,id,sender,{members,text="Hello!",messageId=message,reportedSender=sender,kind}={}) {
   const parent=doc(db,type,id);
   const batch=writeBatch(db);
   batch.set(parent,{lastMessageId:messageId,lastSender:sender,lastAt:serverTimestamp(),...(members?{members}:{})});
-  batch.set(doc(parent,"messages",messageId),{sender:reportedSender,text,sentAt:serverTimestamp()});
+  batch.set(doc(parent,"messages",messageId),{sender:reportedSender,text,sentAt:serverTimestamp(),...(kind?{kind}:{})});
   return batch.commit();
 }
 
@@ -82,4 +82,16 @@ test("read receipts belong to the reader and cannot be backdated",async()=>{
   await assertFails(setDoc(ref,{readAt:new Date(50)}));
   await assertFails(getDocs(collection(bob,"users","alice","connectReads")));
   await assertFails(setDoc(doc(bob,"users","alice","connectReads",key),{readAt:new Date(400)}));
+});
+
+test("announcements are private copies and cannot be injected into group threads",async()=>{
+  const alice=dbFor("alice"),bob=dbFor("bob"),carl=dbFor("carl");
+  const first="message0000000000006",second="message0000000000007";
+  await assertSucceeds(send(alice,"connectDirect",dmId,"alice",{members:["alice","bob"],messageId:first,kind:"announcement"}));
+  await assertSucceeds(send(alice,"connectDirect","alice~carl","alice",{members:["alice","carl"],messageId:second,kind:"announcement"}));
+  assert.equal((await assertSucceeds(getDoc(doc(bob,"connectDirect",dmId,"messages",first)))).data().kind,"announcement");
+  await assertFails(getDoc(doc(bob,"connectDirect","alice~carl","messages",second)));
+  await assertFails(getDoc(doc(carl,"connectDirect",dmId,"messages",first)));
+  await assertFails(send(alice,"connectDirect",dmId,"alice",{members:["alice","bob"],messageId:second,kind:"broadcast"}));
+  await assertFails(send(alice,"connectGroups",group,"alice",{messageId:second,kind:"announcement"}));
 });
