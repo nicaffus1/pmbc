@@ -17,7 +17,7 @@ service cloud.firestore {
     }
     function allowedPrayerFields(data) {
       return data.keys().hasOnly([
-          'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'category', 'beginDate', 'answeredDate', 'answerText'
+          'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt', 'category', 'beginDate', 'answeredDate', 'answerText', 'memberNoticeSentAt'
         ])
         && data.keys().hasAll([
           'text', 'subjectName', 'visibility', 'status', 'authorId', 'authorName', 'createdAt', 'updatedAt'
@@ -27,11 +27,11 @@ service cloud.firestore {
         && data.subjectName.size() >= 2 && data.subjectName.size() <= 80
         && data.visibility in ['members', 'leadership']
         && data.status in ['active', 'answered', 'removed']
-        && data.keys().hasAll(['category','beginDate','answeredDate','answerText'])
+        && data.keys().hasAll(['category','answeredDate','answerText'])
         && data.category in ['Health & Healing','Family & Relationships','Spiritual Growth','Salvation','Provision & Work','Grief & Comfort','Church & Missions','Other']
-        && data.beginDate is string && data.beginDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.get('beginDate', '0000-00-00') is string && data.get('beginDate', '0000-00-00').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.answeredDate is string && data.answerText is string && data.answerText.size() <= 2000
-        && ((data.status == 'answered' && data.answeredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && data.answeredDate >= data.beginDate && data.answerText.size() > 0) || (data.status != 'answered' && data.answeredDate == '' && data.answerText == ''))
+        && ((data.status == 'answered' && data.answeredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && data.answeredDate >= data.get('beginDate', '0000-00-00') && data.answerText.size() > 0) || (data.status != 'answered' && data.answeredDate == '' && data.answerText == ''))
         && data.authorId is string
         && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80;
     }
@@ -78,8 +78,8 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // In-app notifications. Only administrators may publish; all approved members
-    // can read member notices, while admin-only notices remain restricted.
+    // The Worker issues prayer alerts. Approved members can read member notices.
+    // Administrator and recipient-scoped notices have separate audiences.
     match /notifications/{notificationId} {
       function validNotice(data) {
         return data.keys().hasAll([
@@ -152,15 +152,8 @@ service cloud.firestore {
     match /prayers/{prayerId} {
       allow get, list: if canReadPrayer(resource.data);
 
-      // Approved member creates a request under their actual identity.
-      allow create: if approvedMember()
-        && allowedPrayerFields(request.resource.data)
-        && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.authorName ==
-          get(userPath(request.auth.uid)).data.displayName
-        && request.resource.data.status == 'active'
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+      // The Worker creates the prayer and its administrator alert in one commit.
+      allow create: if false;
 
       // Original author may edit the text, audience, and answered status.
       // Administrators can moderate requests, but cannot replace the author.
@@ -168,7 +161,7 @@ service cloud.firestore {
         && (resource.data.authorId == request.auth.uid || isAdmin() || (canEditPage('prayer') && resource.data.visibility == 'members' && request.resource.data.visibility == 'members' && resource.data.status != 'removed'))
         && allowedPrayerFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['text','subjectName','visibility','status','updatedAt','category','beginDate','answeredDate','answerText'])
+          .hasOnly(['text','subjectName','visibility','status','updatedAt','category','answeredDate','answerText'])
         && (isAdmin() || (canEditPage('prayer') && resource.data.visibility == 'members' && request.resource.data.visibility == 'members')
           || (resource.data.status != 'removed'
             && request.resource.data.status in ['active','answered']))
