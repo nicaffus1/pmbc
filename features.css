@@ -274,3 +274,7 @@
 .connect-compose label {grid-column:1/-1;font-weight:600}
 .connect-compose textarea {width:100%;min-width:0;margin:0;resize:vertical}
 .connect-compose button {margin:0}
+
+.notification-volunteer-dropdown {margin:0 0 16px;padding:0 14px}
+.notification-volunteer-dropdown > summary {padding:13px 0;cursor:pointer;font-weight:700}
+.notification-volunteer-dropdown[open] > summary {margin-bottom:8px;border-bottom:1px solid #8799ad50}

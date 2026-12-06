@@ -15,7 +15,7 @@ const mocks=`
   const snapshot=docs=>({docs,size:docs.length,forEach:fn=>docs.forEach(fn)});
   const collection=(parent,...parts)=>[...(parent.path||[]),...parts].join("/");
   let next=0;
-  const doc=(parent,...parts)=>({path:[...(parent.path||(typeof parent==="string"?[parent]:[])),...(parts.length?parts:["generated"+ ++next])]});
+  const doc=(parent,...parts)=>({id:"generated"+ ++next,path:[...(parent.path||(typeof parent==="string"?[parent]:[])),...parts]});
   const query=ref=>ref, where=()=>null, orderBy=()=>null, limit=()=>null;
   const getDoc=async()=>record("latest",{sender:"alice",text:"See you Sunday",sentAt:fixtureTime});
   const onSnapshot=(ref,fn)=>{
@@ -26,21 +26,18 @@ const mocks=`
     });
     return ()=>{};
   };
-  const fetch=async()=>({ok:true,json:async()=>({
-    members:[{id:"viewer",name:"Viewer"},{id:"alice",name:"Alice Baker"},{id:"bob",name:"Bob Clark"}],
-    groups:[{id:"choir",name:"Choir"}]
-  })});
-  const serverTimestamp=()=>fixtureTime, setDoc=async()=>{};
+  const setDoc=async()=>{};
   const delivered=[];
   let failBob=true;
-  const writeBatch=()=>{
-    const writes=[];
-    return {set:(ref,data)=>writes.push({ref,data}),commit:async()=>{
-      const [meta,message]=writes;
-      const other=meta.data.members?.find(id=>id!=="viewer");
-      if(other==="bob"&&failBob){failBob=false;throw Error("Offline");}
-      delivered.push({other,kind:message.data.kind,text:message.data.text});
-    }};
+  const fetch=async(url,options)=>{
+    if(url.endsWith("/connect-roster"))return {ok:true,json:async()=>({
+      members:[{id:"viewer",name:"Viewer"},{id:"alice",name:"Alice Baker"},{id:"bob",name:"Bob Clark"}],
+      groups:[{id:"choir",name:"Choir"}]
+    })};
+    const input=JSON.parse(options.body);
+    if(input.peer==="bob"&&failBob){failBob=false;return {ok:false,json:async()=>({error:"Offline"})};}
+    delivered.push({other:input.peer,kind:input.announcement?"announcement":"conversation",text:input.text});
+    return {ok:true,json:async()=>({saved:true})};
   };
 `;
 
