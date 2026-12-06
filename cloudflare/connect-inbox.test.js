@@ -9,15 +9,15 @@ const source=readFileSync(new URL("../connect.js",import.meta.url),"utf8")
 const css=readFileSync(new URL("../features.css",import.meta.url),"utf8");
 const mocks=`
   const db={}, PUSH_SENDER_URL="https://mock.invalid";
-  const stamp={toMillis:()=>1000,toDate:()=>new Date(1000)};
+  const fixtureTime={toMillis:()=>1000,toDate:()=>new Date(1000)};
   const record=(id,data)=>({id,data:()=>data});
-  const inboxActivity={members:["alice","viewer"],lastSender:"alice",lastAt:stamp,lastMessageId:"latest"};
+  const inboxActivity={members:["alice","viewer"],lastSender:"alice",lastAt:fixtureTime,lastMessageId:"latest"};
   const snapshot=docs=>({docs,size:docs.length,forEach:fn=>docs.forEach(fn)});
   const collection=(parent,...parts)=>[...(parent.path||[]),...parts].join("/");
   let next=0;
   const doc=(parent,...parts)=>({path:[...(parent.path||(typeof parent==="string"?[parent]:[])),...(parts.length?parts:["generated"+ ++next])]});
   const query=ref=>ref, where=()=>null, orderBy=()=>null, limit=()=>null;
-  const getDoc=async()=>record("latest",{sender:"alice",text:"See you Sunday",sentAt:stamp});
+  const getDoc=async()=>record("latest",{sender:"alice",text:"See you Sunday",sentAt:fixtureTime});
   const onSnapshot=(ref,fn)=>{
     queueMicrotask(()=>{
       if(ref==="connectDirect")fn(snapshot([record("alice~viewer",inboxActivity)]));
@@ -30,7 +30,7 @@ const mocks=`
     members:[{id:"viewer",name:"Viewer"},{id:"alice",name:"Alice Baker"},{id:"bob",name:"Bob Clark"}],
     groups:[{id:"choir",name:"Choir"}]
   })});
-  const serverTimestamp=()=>stamp, setDoc=async()=>{};
+  const serverTimestamp=()=>fixtureTime, setDoc=async()=>{};
   const delivered=[];
   let failBob=true;
   const writeBatch=()=>{
@@ -49,6 +49,7 @@ test("phone inbox supports search, group chat, and private copies with targeted 
   try {
     const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
     page.setDefaultTimeout(8000);
+    page.on("pageerror",error=>console.error(error));
     await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root" class="connect-messaging"></div>');
     await page.addStyleTag({content:css});
     await page.addScriptTag({content:mocks+source+'\nmountConnect(document.querySelector("#root"),{uid:"viewer",getIdToken:async()=>""},{status:"approved"});'});
