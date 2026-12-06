@@ -1,7 +1,8 @@
 import {full,permittedScopes,canAccessGroup,canChangeGroup,legacyId} from "../group-access.js";
 import {scopes,allowed,scopedRecipientIds} from "../ministry-permissions.js";
 import {noticeRoute,rosterRoute,nurseryRoute,validDate,weekday,roleId} from "../church-workflows.js";
-import {scheduledAutomations} from "./automations.js";
+import {scheduledAutomations,dispatchQueuedNotice,commitFirestore} from "./automations.js";
+import {saveConnectMessage} from "./connect-notices.js";
 import {prayerAction} from "./prayer-notices.js";
 import {settings} from "../automation-config.js";
 import {createRemoteJWKSet,jwtVerify,importPKCS8,SignJWT} from "jose";
@@ -397,7 +398,7 @@ async function facebookPostsResponse(env,origin){
 
 export default{
  async scheduled(controller,env){await scheduledAutomations(controller,env,{serviceAccess,firestore,optionalDoc,queryDocs,eligibleTokens,sendOne,DATABASE});},
- async fetch(request,env){
+ async fetch(request,env,context){
   const origin=request.headers.get("Origin")||"";
   if(request.method==="OPTIONS"){
    return cors(new Response(null,{status:204,headers:{
@@ -411,7 +412,7 @@ export default{
    return videosResponse(request,origin);
   if(request.method==="GET"&&new URL(request.url).pathname==="/facebook-posts")
    return facebookPostsResponse(env,origin);
-  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/prayer-request","/prayer-notify","/ministry-members","/ministry-message","/groups-list","/my-groups","/connect-roster","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
+  if(request.method!=="POST"||!["/send","/assignment-alert","/roster-alert","/substitute-request","/membership-request","/prayer-request","/prayer-notify","/ministry-members","/ministry-message","/groups-list","/my-groups","/connect-roster","/connect-message","/groups-save","/groups-import"].includes(new URL(request.url).pathname))return cors(fail(404,"Not found."),origin);
   try{
    const uid=await verifiedUser(request);
    const input=await request.json(),offset=input.offset??0;
@@ -423,6 +424,15 @@ export default{
    const path=new URL(request.url).pathname;
    if(path==="/prayer-request"||path==="/prayer-notify"){
     return cors(json(await prayerAction(path,input,uid,profile,access,{DATABASE,queryDocs,optionalDoc,plainProfile})),origin);
+   }
+   if(path==="/connect-message"){
+    const result=await saveConnectMessage(access,uid,input,{DATABASE,optionalDoc,commit:commitFirestore});
+    if(result.noticeId){
+     context.waitUntil(optionalDoc(access,"automationOutbox/"+result.noticeId)
+      .then(job=>dispatchQueuedNotice(access,job,{},{DATABASE,optionalDoc,queryDocs,eligibleTokens,sendOne}))
+      .catch(()=>console.warn("Connect phone delivery deferred",result.noticeId)));
+    }
+    return cors(json({saved:true}),origin);
    }
    if(path==="/ministry-members"){if(!workerAllowed(profile,input.scope))return cors(fail(403,"Ministry permission required."),origin);return cors(json({members:await approvedRoster(access)}),origin);}
    if(path==="/my-groups"||path==="/connect-roster"){

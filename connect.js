@@ -1,7 +1,7 @@
 import {db} from "./firebase.js";
 import {PUSH_SENDER_URL} from "./push-sender-config.js";
 import {
-  collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
+  collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, where
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -59,6 +59,8 @@ export function mountConnect(root, user, profile) {
 
   const uid = user.uid;
   const request = new AbortController();
+  const pendingSends = new Map();
+  let linkedThread = new URLSearchParams(location.hash.split("?")[1]).get("thread");
   const listeners = [];
   const people = new Map(), groups = new Map(), direct = new Map(), groupActivity = new Map();
   const receipts = new Map(), savingReceipts = new Map();
@@ -333,15 +335,33 @@ export function mountConnect(root, user, profile) {
     watchMessages();
   }
 
-  function postMessage(target, content, kind) {
-    const parent = parentRef(target);
-    const messageRef = doc(collection(parent,"messages"));
-    const meta = {lastMessageId:messageRef.id,lastSender:uid,lastAt:serverTimestamp()};
-    if (target.kind==="direct") meta.members=pair(uid,target.peer);
-    const batch = writeBatch(db);
-    batch.set(parent,meta);
-    batch.set(messageRef,{sender:uid,text:content,sentAt:serverTimestamp(),...(kind?{kind}:{})});
-    return batch.commit();
+  async function postMessage(target, content, kind) {
+    const key = JSON.stringify([target.kind,target.id,content,kind]);
+    if (!pendingSends.has(key)) {
+      if (pendingSends.size>=50) pendingSends.delete(pendingSends.keys().next().value);
+      pendingSends.set(key,doc(collection(parentRef(target),"messages")).id);
+    }
+    const response = await fetch(PUSH_SENDER_URL.replace(/\/$/,"")+"/connect-message", {
+      method:"POST",
+      headers:{Authorization:"Bearer "+await user.getIdToken(),"content-type":"application/json"},
+      body:JSON.stringify({
+        id:pendingSends.get(key),kind:target.kind,peer:target.peer,
+        threadId:target.id,text:content,announcement:kind==="announcement"
+      })
+    });
+    if (!response.ok) {
+      const body=await response.json().catch(()=>null);
+      throw Error(body?.error||"Message delivery failed.");
+    }
+    pendingSends.delete(key);
+  }
+
+  function openLinkedThread() {
+    if (!linkedThread||current) return;
+    const row = inboxRows().find(item=>rowKey(item)===linkedThread);
+    if (!row) return;
+    linkedThread=null;
+    openThread(row.kind,row.id,row.peer);
   }
 
   async function sendAnnouncement(form) {
@@ -405,9 +425,7 @@ export function mountConnect(root, user, profile) {
       setThreadStatus("");
       renderList();
     } catch (error) {
-      if (active && version===threadVersion) setThreadStatus(error.code==="permission-denied"
-        ?"This message could not be sent. Check that you and the recipient still have access."
-        :"Could not send. Your message is still here.");
+      if (active && version===threadVersion) setThreadStatus("Could not send. Your message is still here.");
     } finally {
       if (active && version===threadVersion) {
         sentBusy = false;
@@ -508,6 +526,7 @@ export function mountConnect(root, user, profile) {
     snapshot.forEach(record=>direct.set(record.id,record.data()));
     renderList();
     if (current?.kind==="direct") watchMessages();
+    openLinkedThread();
   },()=>{
     inboxFailed=true;
     renderList();
@@ -539,7 +558,7 @@ export function mountConnect(root, user, profile) {
   }).catch(()=>{
     rosterFailed=true;
   }).finally(()=>{
-    if (active) {loading=false;renderList();renderRecipients();}
+    if (active) {loading=false;renderList();renderRecipients();openLinkedThread();}
   });
   renderList();
 

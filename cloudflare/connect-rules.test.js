@@ -1,6 +1,8 @@
 import {readFileSync} from "node:fs";
 import {after,before,test} from "node:test";
 import assert from "node:assert/strict";
+import {saveConnectMessage} from "./connect-notices.js";
+import {commitFirestore} from "./automations.js";
 import {assertFails,assertSucceeds,initializeTestEnvironment} from "@firebase/rules-unit-testing";
 import {
   collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,updateDoc,where,writeBatch
@@ -94,4 +96,29 @@ test("announcements are private copies and cannot be injected into group threads
   await assertFails(getDoc(doc(carl,"connectDirect",dmId,"messages",first)));
   await assertFails(send(alice,"connectDirect",dmId,"alice",{members:["alice","bob"],messageId:second,kind:"broadcast"}));
   await assertFails(send(alice,"connectGroups",group,"alice",{messageId:second,kind:"announcement"}));
+});
+
+test("the worker writes the message, an authorized inbox notice and the delivery job in one REST commit",async()=>{
+  const DATABASE="http://"+process.env.FIRESTORE_EMULATOR_HOST+"/v1/projects/demo-pmbc/databases/(default)/documents";
+  const optionalDoc=async(access,path)=>{
+    const response=await fetch(DATABASE+"/"+path,{headers:{Authorization:"Bearer "+access}});
+    if(response.status===404)return null;
+    if(!response.ok)throw Error("Firestore test read failed ("+response.status+")");
+    return response.json();
+  };
+  const id="message0000000000010";
+  const message={id,kind:"direct",peer:"bob",text:"Worker delivery test"};
+  const api={DATABASE,optionalDoc,commit:commitFirestore};
+  const result=await saveConnectMessage("owner","alice",message,api);
+  assert.equal(result.noticeId,"connect-"+id);
+  assert.equal((await saveConnectMessage("owner","alice",message,api)).duplicate,true);
+  const bob=dbFor("bob"), carl=dbFor("carl"), admin=dbFor("admin");
+  const feed=query(collection(bob,"notifications"),where("recipientIds","array-contains","bob"));
+  const notices=await assertSucceeds(getDocs(feed));
+  assert.ok(notices.docs.some(record=>record.id===result.noticeId));
+  const saved=await assertSucceeds(getDoc(doc(bob,"connectDirect",dmId,"messages",id)));
+  assert.equal(saved.data().text,"Worker delivery test");
+  assert.ok(saved.data().sentAt.toMillis()>0);
+  await assertFails(getDoc(doc(carl,"notifications",result.noticeId)));
+  await assertFails(getDoc(doc(admin,"notifications",result.noticeId)));
 });
